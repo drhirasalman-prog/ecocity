@@ -1,0 +1,2748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EcoCity – Sustainable City Builder</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: #143627;
+      touch-action: none;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+    }
+    canvas:active {
+      cursor: grabbing;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-3px); }
+    }
+    .animate-float {
+      animation: floatSlow 3s ease-in-out infinite;
+    }
+    .glass-panel {
+      background: rgba(15, 38, 29, 0.84);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(134, 239, 172, 0.24);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    .glass-card {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      transition: all 0.18s ease;
+    }
+    .glass-card:hover {
+      background: rgba(255, 255, 255, 0.15);
+      border-color: rgba(134, 239, 172, 0.5);
+      transform: translateY(-2px);
+    }
+    .glass-card.active {
+      background: rgba(16, 185, 129, 0.32);
+      border-color: #34d399;
+      box-shadow: 0 0 0 2px rgba(52, 211, 153, 0.35);
+    }
+  </style>
+</head>
+<body class="text-slate-100">
+
+  <!-- Main Isometric City Canvas -->
+  <canvas id="cityCanvas"></canvas>
+
+  <!-- Top HUD: City Title, Resources & Overall Eco-Score -->
+  <header class="fixed top-3 left-3 right-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+    <!-- Brand & Sustainability Score -->
+    <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-3 pointer-events-auto">
+      <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center shadow-lg text-white font-extrabold text-lg">
+        🌱
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="font-extrabold text-sm sm:text-base tracking-tight text-white">EcoCity</h1>
+          <span id="cityRankBadge" class="text-[10px] sm:text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/25 text-emerald-300 border border-emerald-400/30">
+            Green Metropolis
+          </span>
+        </div>
+        <div class="flex items-center gap-3 text-xs text-emerald-200/90 mt-0.5">
+          <span title="Overall Sustainability Index">🌍 Eco Score: <strong id="hudEcoScore" class="text-emerald-300">84%</strong></span>
+          <span title="Citizen Happiness">😊 Happiness: <strong id="hudHappiness" class="text-amber-300">88%</strong></span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Core City Metrics Bar -->
+    <div class="glass-panel rounded-2xl px-3 py-2 flex items-center gap-2 sm:gap-4 pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
+      <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/20">
+        <span class="text-base">💰</span>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80">Eco-Funds</div>
+          <div id="hudFunds" class="text-xs sm:text-sm font-bold text-white">$4,250</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/20">
+        <span class="text-base">👥</span>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80">Citizens</div>
+          <div id="hudPop" class="text-xs sm:text-sm font-bold text-white">12,480</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/20">
+        <span class="text-base">⚡</span>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80">Clean Power</div>
+          <div id="hudPower" class="text-xs sm:text-sm font-bold text-amber-300">138 / 120 MW</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 px-2 py-1 rounded-xl bg-emerald-950/60 border border-emerald-500/20">
+        <span class="text-base">🍃</span>
+        <div>
+          <div class="text-[10px] uppercase tracking-wider text-emerald-300/80">CO₂ Balance</div>
+          <div id="hudCarbon" class="text-xs sm:text-sm font-bold text-emerald-300">-42 t/yr</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Quick Actions -->
+    <div class="flex items-center gap-2 pointer-events-auto">
+      <button id="shareLinkBtn" class="glass-panel rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-amber-200 hover:bg-emerald-800/60 transition flex items-center gap-1.5 cursor-pointer" title="Generate Shareable Link">
+        <span>🔗</span>
+        <span class="hidden sm:inline">Share Link</span>
+      </button>
+      <button id="toggleSdgBtn" class="glass-panel rounded-2xl px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-emerald-100 hover:bg-emerald-800/60 transition flex items-center gap-1.5 cursor-pointer">
+        <span>📊</span>
+        <span class="hidden sm:inline">UN SDGs</span>
+      </button>
+      <button id="helpBtn" class="glass-panel rounded-2xl w-10 h-10 flex items-center justify-center text-sm font-bold text-emerald-100 hover:bg-emerald-800/60 transition cursor-pointer" title="City Guide & Controls">
+        ?
+      </button>
+    </div>
+  </header>
+
+  <!-- Right Floating UN SDGs & Quests Drawer -->
+  <aside id="sdgDrawer" class="fixed top-20 right-3 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-4 transition-all duration-300 pointer-events-auto max-h-[68vh] overflow-y-auto no-scrollbar">
+    <div class="flex items-center justify-between mb-3">
+      <div class="flex items-center gap-2">
+        <span class="text-base">🇺🇳</span>
+        <h2 class="text-sm font-bold text-white tracking-tight">Sustainability Goals (SDGs)</h2>
+      </div>
+      <button id="closeSdgBtn" class="text-xs text-emerald-300 hover:text-white px-2 py-1 rounded-lg bg-white/5 cursor-pointer">✕</button>
+    </div>
+
+    <!-- 4 Target SDGs -->
+    <div class="space-y-2.5 text-xs">
+      <div class="p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25">
+        <div class="flex justify-between items-center font-semibold text-amber-200 mb-1">
+          <span>⚡ SDG 7: Clean Energy</span>
+          <span id="sdg7Val">86%</span>
+        </div>
+        <div class="w-full h-2 bg-black/40 rounded-full overflow-hidden">
+          <div id="sdg7Bar" class="h-full bg-gradient-to-r from-amber-400 to-yellow-300 rounded-full transition-all duration-500" style="width: 86%"></div>
+        </div>
+        <p class="text-[11px] text-amber-100/75 mt-1">Solar rooftops, solar farms & ridge wind turbines.</p>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-orange-500/10 border border-orange-400/25">
+        <div class="flex justify-between items-center font-semibold text-orange-200 mb-1">
+          <span>🏙️ SDG 11: Sustainable Cities</span>
+          <span id="sdg11Val">82%</span>
+        </div>
+        <div class="w-full h-2 bg-black/40 rounded-full overflow-hidden">
+          <div id="sdg11Bar" class="h-full bg-gradient-to-r from-orange-400 to-amber-300 rounded-full transition-all duration-500" style="width: 82%"></div>
+        </div>
+        <p class="text-[11px] text-orange-100/75 mt-1">Bike-share hubs, sky-train transit & green roofs.</p>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25">
+        <div class="flex justify-between items-center font-semibold text-emerald-200 mb-1">
+          <span>🌡️ SDG 13: Climate Action</span>
+          <span id="sdg13Val">85%</span>
+        </div>
+        <div class="w-full h-2 bg-black/40 rounded-full overflow-hidden">
+          <div id="sdg13Bar" class="h-full bg-gradient-to-r from-emerald-400 to-teal-300 rounded-full transition-all duration-500" style="width: 85%"></div>
+        </div>
+        <p class="text-[11px] text-emerald-100/75 mt-1">Net-negative CO₂ emissions & EV/rail transit.</p>
+      </div>
+
+      <div class="p-2.5 rounded-xl bg-lime-500/10 border border-lime-400/25">
+        <div class="flex justify-between items-center font-semibold text-lime-200 mb-1">
+          <span>🌳 SDG 15: Life on Land</span>
+          <span id="sdg15Val">83%</span>
+        </div>
+        <div class="w-full h-2 bg-black/40 rounded-full overflow-hidden">
+          <div id="sdg15Bar" class="h-full bg-gradient-to-r from-lime-400 to-green-400 rounded-full transition-all duration-500" style="width: 83%"></div>
+        </div>
+        <p class="text-[11px] text-lime-100/75 mt-1">Expand tree groves, wetlands & community gardens.</p>
+      </div>
+    </div>
+
+    <!-- Active Sustainability Milestones -->
+    <div class="mt-4 pt-3 border-t border-white/10">
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-bold text-emerald-300 uppercase tracking-wider">🏆 Eco-City Milestones</span>
+        <span id="questCount" class="text-[11px] text-emerald-200">0/4</span>
+      </div>
+      <div id="questList" class="space-y-2 text-xs"></div>
+    </div>
+  </aside>
+
+  <!-- Floating Camera Controls -->
+  <div class="fixed right-3 bottom-36 sm:bottom-32 z-20 flex flex-col gap-2 pointer-events-auto">
+    <button id="zoomInBtn" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold text-white hover:bg-emerald-700/60 transition cursor-pointer" title="Zoom In (+)">+</button>
+    <button id="zoomOutBtn" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-lg font-bold text-white hover:bg-emerald-700/60 transition cursor-pointer" title="Zoom Out (-)">−</button>
+    <button id="resetCamBtn" class="glass-panel w-10 h-10 rounded-xl flex items-center justify-center text-sm font-bold text-emerald-200 hover:bg-emerald-700/60 transition cursor-pointer" title="Center City">🎯</button>
+  </div>
+
+  <!-- Selected Building / Tile Inspector Card -->
+  <div id="inspectorPanel" class="fixed left-3 bottom-36 sm:bottom-32 z-20 w-72 sm:w-80 glass-panel rounded-2xl p-3.5 hidden pointer-events-auto">
+    <div class="flex items-start justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <div id="inspIcon" class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-xl">🏢</div>
+        <div>
+          <h3 id="inspTitle" class="text-sm font-bold text-white">Eco Apartment</h3>
+          <p id="inspSubtitle" class="text-[11px] text-emerald-300">Residential • Grid (10, 12)</p>
+        </div>
+      </div>
+      <button id="closeInspBtn" class="text-xs text-slate-300 hover:text-white px-2 py-1 rounded-lg bg-white/5 cursor-pointer">✕</button>
+    </div>
+
+    <p id="inspDesc" class="text-xs text-slate-200/90 mt-2 leading-relaxed">
+      Modern timber-frame apartment housing eco-conscious citizens.
+    </p>
+
+    <div id="inspStats" class="grid grid-cols-2 gap-1.5 mt-2.5 text-[11px]"></div>
+
+    <!-- Retrofit / Upgrade Actions for Existing Buildings -->
+    <div id="inspUpgrades" class="mt-3 pt-2.5 border-t border-white/10 space-y-1.5"></div>
+  </div>
+
+  <!-- Toast / Status Notification Banner -->
+  <div id="toastBanner" class="fixed top-20 left-1/2 -translate-x-1/2 z-30 glass-panel rounded-full px-4 py-2 text-xs sm:text-sm font-medium text-white flex items-center gap-2 opacity-0 pointer-events-none transition-all duration-300">
+    <span id="toastIcon">✨</span>
+    <span id="toastText">Welcome to EcoCity!</span>
+  </div>
+
+  <!-- Bottom Build & Sustainability Dock -->
+  <footer class="fixed bottom-3 left-3 right-3 z-20 flex flex-col items-center pointer-events-none">
+    <!-- Category Tabs -->
+    <div class="glass-panel rounded-full p-1 mb-2 flex items-center gap-1 pointer-events-auto overflow-x-auto no-scrollbar max-w-full">
+      <button data-cat="inspect" class="cat-tab active px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-500 text-slate-950 transition cursor-pointer whitespace-nowrap">
+        🔍 Inspect & Tools
+      </button>
+      <button data-cat="nature" class="cat-tab px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-100 hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+        🌳 Nature & Parks
+      </button>
+      <button data-cat="energy" class="cat-tab px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-100 hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+        ⚡ Clean Energy
+      </button>
+      <button data-cat="buildings" class="cat-tab px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-100 hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+        🏘️ Eco-Buildings
+      </button>
+      <button data-cat="transit" class="cat-tab px-3 py-1.5 rounded-full text-xs font-semibold text-emerald-100 hover:bg-white/10 transition cursor-pointer whitespace-nowrap">
+        🚲 Transit & Roads
+      </button>
+    </div>
+
+    <!-- Tool / Structure Cards -->
+    <div id="buildPalette" class="glass-panel rounded-2xl p-2 flex items-center gap-2 overflow-x-auto no-scrollbar max-w-full pointer-events-auto">
+      <!-- Populated dynamically via JS -->
+    </div>
+  </footer>
+
+  <!-- Welcome / How to Play Modal -->
+  <div id="welcomeModal" class="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border border-emerald-400/30 shadow-2xl">
+      <div class="flex items-center gap-3 mb-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-emerald-400 to-teal-600 flex items-center justify-center text-2xl shadow-lg">🌍</div>
+        <div>
+          <h2 class="text-xl font-extrabold text-white">Welcome to EcoCity</h2>
+          <p class="text-xs text-emerald-300">Sustainable Urban Planning & Climate Action Simulator</p>
+        </div>
+      </div>
+      <p class="text-sm text-slate-200 leading-relaxed mb-4">
+        Your vibrant city is already thriving with solar towers, wind turbines, elevated river bridges, an elevated sky-train, and bustling EV streets. Continue guiding its sustainable transformation!
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs mb-5">
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-emerald-300 mb-1">🖱️ Explore & Zoom</div>
+          <p class="text-slate-300">Drag to pan across the city. Pinch with two fingers, scroll, or use + / − to zoom in and out.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-amber-300 mb-1">🔆 Retrofit Buildings</div>
+          <p class="text-slate-300">Click any existing home or office with <strong>Inspect</strong> to add rooftop solar panels or green roofs.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-lime-300 mb-1">🌳 Expand Green Spaces</div>
+          <p class="text-slate-300">Plant tree groves, pocket parks, and community gardens to boost citizen happiness and absorb CO₂.</p>
+        </div>
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10">
+          <div class="font-bold text-cyan-300 mb-1">🇺🇳 Achieve UN SDGs</div>
+          <p class="text-slate-300">Balance Clean Energy (SDG 7), Sustainable Cities (SDG 11), Climate Action (SDG 13), and Life on Land (SDG 15).</p>
+        </div>
+      </div>
+      <button id="startPlayingBtn" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-400 to-teal-500 text-slate-950 font-extrabold text-sm hover:brightness-110 transition cursor-pointer shadow-lg">
+        Continue Building EcoCity →
+      </button>
+    </div>
+  </div>
+
+  <!-- Shareable Game Link Modal -->
+  <div id="shareModal" class="fixed inset-0 z-40 bg-black/65 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="glass-panel rounded-3xl max-w-md w-full p-6 border border-emerald-400/30 shadow-2xl">
+      <div class="flex items-center justify-between mb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 flex items-center justify-center text-xl">🔗</div>
+          <div>
+            <h2 class="text-base font-extrabold text-white">Share Playable EcoCity Link</h2>
+            <p class="text-[11px] text-emerald-300">Direct self-contained browser game link</p>
+          </div>
+        </div>
+        <button id="closeShareBtn" class="text-xs text-slate-300 hover:text-white px-2.5 py-1 rounded-lg bg-white/5 cursor-pointer">✕</button>
+      </div>
+      <p class="text-xs text-slate-200 leading-relaxed mb-3">
+        Because this assistant runs in a sandboxed preview, I cannot publish to an external domain directly, but you can copy this instant standalone game URL or download the single HTML file to host free on GitHub Pages or Netlify:
+      </p>
+      <div class="flex items-center gap-2 mb-3">
+        <input id="shareUrlInput" type="text" readonly class="w-full px-3 py-2 rounded-xl bg-black/40 border border-white/15 text-xs text-emerald-200 focus:outline-none" />
+        <button id="copyShareUrlBtn" class="px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-xs shrink-0 cursor-pointer transition">
+          Copy
+        </button>
+      </div>
+      <div class="flex gap-2">
+        <button id="downloadHtmlBtn" class="w-full py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white font-semibold text-xs cursor-pointer transition">
+          ⬇️ Download index.html
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * ============================================================================
+     * ECOCITY: SUSTAINABLE CITY BUILDING GAME ENGINE
+     * ============================================================================
+     */
+
+    const GRID_SIZE = 24;
+
+    const STRUCTURE_CATALOG = {
+      inspect: {
+        id: 'inspect',
+        category: 'inspect',
+        name: 'Inspect / Upgrade',
+        icon: '🔍',
+        cost: 0,
+        badge: 'INFO',
+        desc: 'Click any building or tile to inspect stats and install solar roofs or living gardens.'
+      },
+      bulldoze: {
+        id: 'bulldoze',
+        category: 'inspect',
+        name: 'Recycle / Clear',
+        icon: '♻️',
+        cost: 0,
+        badge: '60% REFUND',
+        desc: 'Responsibly deconstruct a structure or road and reclaim 60% of its eco-materials.'
+      },
+      tree_grove: {
+        id: 'tree_grove',
+        category: 'nature',
+        name: 'Urban Tree Grove',
+        icon: '🌳',
+        cost: 90,
+        pop: 0,
+        power: 0,
+        carbon: -6,
+        happiness: 3,
+        sdg: { sdg13: 2, sdg15: 4 },
+        badge: '-6t CO₂',
+        desc: 'Dense native woodland cluster that cools neighborhoods and captures carbon.'
+      },
+      eco_park: {
+        id: 'eco_park',
+        category: 'nature',
+        name: 'Playground & Park',
+        icon: '🏞️',
+        cost: 220,
+        pop: 0,
+        power: -1,
+        carbon: -8,
+        happiness: 7,
+        sdg: { sdg11: 3, sdg15: 4 },
+        badge: '+7 Happy',
+        desc: 'Lush community park with walking paths, playground equipment, and biodiversity ponds.'
+      },
+      community_garden: {
+        id: 'community_garden',
+        category: 'nature',
+        name: 'Community Garden',
+        icon: '🥕',
+        cost: 160,
+        pop: 0,
+        power: 0,
+        carbon: -5,
+        happiness: 5,
+        sdg: { sdg11: 3, sdg13: 2, sdg15: 3 },
+        badge: 'Local Food',
+        desc: 'Organic urban farm plots producing zero-mile vegetables for local residents.'
+      },
+      solar_array: {
+        id: 'solar_array',
+        category: 'energy',
+        name: 'Solar Array Farm',
+        icon: '☀️',
+        cost: 320,
+        pop: 0,
+        power: 18,
+        carbon: -10,
+        happiness: 1,
+        sdg: { sdg7: 5, sdg13: 3 },
+        badge: '+18 MW',
+        desc: 'High-efficiency photovoltaic trackers generating clean daytime electricity.'
+      },
+      wind_turbine: {
+        id: 'wind_turbine',
+        category: 'energy',
+        name: 'Wind Turbine',
+        icon: '🌬️',
+        cost: 420,
+        pop: 0,
+        power: 24,
+        carbon: -14,
+        happiness: 1,
+        sdg: { sdg7: 6, sdg13: 4 },
+        badge: '+24 MW',
+        desc: 'Sleek vertical-axis & tri-blade wind generator supplying continuous renewable power.'
+      },
+      battery_hub: {
+        id: 'battery_hub',
+        category: 'energy',
+        name: 'Clean Microgrid Hub',
+        icon: '🔋',
+        cost: 350,
+        pop: 0,
+        power: 14,
+        carbon: -7,
+        happiness: 2,
+        sdg: { sdg7: 4, sdg11: 2 },
+        badge: '+14 MW',
+        desc: 'Community battery storage & smart grid balancer ensuring zero blackouts.'
+      },
+      eco_house: {
+        id: 'eco_house',
+        category: 'buildings',
+        name: 'Timber Eco-Home',
+        icon: '🏡',
+        cost: 240,
+        pop: 140,
+        power: -4,
+        carbon: -2,
+        happiness: 4,
+        sdg: { sdg11: 3, sdg13: 1 },
+        badge: '+140 Pop',
+        desc: 'Cross-laminated timber cottage with passive cooling and rainwater harvesting.'
+      },
+      green_apartment: {
+        id: 'green_apartment',
+        category: 'buildings',
+        name: 'Biophilic Apartments',
+        icon: '🏢',
+        cost: 480,
+        pop: 420,
+        power: -11,
+        carbon: -4,
+        happiness: 5,
+        sdg: { sdg11: 4, sdg15: 2 },
+        badge: '+420 Pop',
+        desc: 'Mid-rise apartments wrapped in vertical balcony gardens and rooftop terraces.'
+      },
+      solar_office: {
+        id: 'solar_office',
+        category: 'buildings',
+        name: 'Solar Innovation Tower',
+        icon: '🏙️',
+        cost: 680,
+        pop: 560,
+        power: -8,
+        carbon: -5,
+        happiness: 4,
+        sdg: { sdg7: 3, sdg11: 4 },
+        badge: '+560 Pop',
+        desc: 'Net-zero glass office tower clad in solar-glazing and sky-gardens.'
+      },
+      train_station: {
+        id: 'train_station',
+        category: 'transit',
+        name: 'Sky-Train Station',
+        icon: '🚉',
+        cost: 460,
+        pop: 180,
+        power: -6,
+        carbon: -12,
+        happiness: 7,
+        sdg: { sdg11: 5, sdg13: 4 },
+        badge: 'Rail Hub',
+        desc: 'Elevated maglev commuter terminal linking residential districts with zero emissions.'
+      },
+      bike_station: {
+        id: 'bike_station',
+        category: 'transit',
+        name: 'Bike-Share Hub',
+        icon: '🚲',
+        cost: 150,
+        pop: 0,
+        power: -1,
+        carbon: -7,
+        happiness: 6,
+        sdg: { sdg11: 4, sdg13: 3 },
+        badge: '-7t CO₂',
+        desc: 'Solar-charged e-bike docking plaza encouraging car-free micro-mobility.'
+      },
+      ev_charger: {
+        id: 'ev_charger',
+        category: 'transit',
+        name: 'EV Fast-Charge Plaza',
+        icon: '🔌',
+        cost: 210,
+        pop: 0,
+        power: -4,
+        carbon: -8,
+        happiness: 4,
+        sdg: { sdg7: 2, sdg13: 4 },
+        badge: 'Clean EV',
+        desc: 'Canopy-shaded electric vehicle charging station powered by local renewables.'
+      },
+      eco_road: {
+        id: 'eco_road',
+        category: 'transit',
+        name: 'Eco-Asphalt Road',
+        icon: '🛣️',
+        cost: 45,
+        pop: 0,
+        power: 0,
+        carbon: -1,
+        happiness: 1,
+        sdg: { sdg11: 1 },
+        badge: 'Connect',
+        desc: 'Permeable low-carbon roadway with dedicated green bike lanes (builds bridges over water).'
+      }
+    };
+
+    const BUILDING_PALETTES = [
+      { top: '#f8fafc', left: '#e2e8f0', right: '#cbd5e1', trim: '#10b981' },
+      { top: '#fef3c7', left: '#fde68a', right: '#f59e0b', trim: '#059669' },
+      { top: '#e0f2fe', left: '#bae6fd', right: '#7dd3fc', trim: '#0284c7' },
+      { top: '#ffedd5', left: '#fed7aa', right: '#fdba74', trim: '#ea580c' },
+      { top: '#ecfdf5', left: '#d1fae5', right: '#a7f3d0', trim: '#047857' }
+    ];
+
+    /**
+     * ============================================================================
+     * CITY MAP & WORLD GENERATOR
+     * ============================================================================
+     */
+    class CityMap {
+      constructor(size) {
+        this.size = size;
+        this.grid = [];
+        this.initEmpty();
+      }
+
+      initEmpty() {
+        this.grid = Array.from({ length: this.size }, (_, y) =>
+          Array.from({ length: this.size }, (_, x) => ({
+            x,
+            y,
+            terrain: 'grass',
+            building: null,
+            streetTree: false,
+            flowers: (x * 7 + y * 13) % 5 === 0
+          }))
+        );
+      }
+
+      inBounds(x, y) {
+        return x >= 0 && y >= 0 && x < this.size && y < this.size;
+      }
+
+      getTile(x, y) {
+        if (!this.inBounds(x, y)) return null;
+        return this.grid[y][x];
+      }
+
+      isRoadTile(x, y) {
+        const t = this.getTile(x, y);
+        return t && (t.terrain === 'road' || t.terrain === 'bridge');
+      }
+
+      setRoad(x, y) {
+        const t = this.getTile(x, y);
+        if (!t) return;
+        if (t.terrain === 'water') {
+          t.terrain = 'bridge';
+        } else {
+          t.terrain = 'road';
+        }
+        t.building = null;
+        t.streetTree = false;
+      }
+
+      setBuilding(x, y, type, options = {}) {
+        const t = this.getTile(x, y);
+        if (!t || !STRUCTURE_CATALOG[type]) return false;
+        if (t.terrain === 'road' || t.terrain === 'bridge' || t.terrain === 'water') return false;
+        t.terrain = 'grass';
+        t.streetTree = false;
+        const paletteIdx = options.paletteIdx !== undefined ? options.paletteIdx : (x * 3 + y * 5) % BUILDING_PALETTES.length;
+        t.building = {
+          type,
+          solarRoof: Boolean(options.solarRoof),
+          greenRoof: Boolean(options.greenRoof),
+          stories: options.stories || this.defaultStories(type, x, y),
+          palette: BUILDING_PALETTES[paletteIdx],
+          phase: (x * 0.7 + y * 1.1) % (Math.PI * 2)
+        };
+        return true;
+      }
+
+      defaultStories(type, x, y) {
+        const seed = (x * 11 + y * 17) % 3;
+        switch (type) {
+          case 'solar_office': return 4 + seed;
+          case 'green_apartment': return 3 + (seed % 2);
+          case 'eco_house': return 1 + (seed % 2);
+          case 'train_station': return 2;
+          default: return 1;
+        }
+      }
+
+      generatePrebuiltCity() {
+        this.initEmpty();
+
+        // 1. Winding River & Scenic Central Eco-Lake
+        for (let y = 0; y < this.size; y++) {
+          const riverCenter = Math.round(13 + Math.sin(y * 0.34) * 1.4);
+          for (let dx = -1; dx <= 1; dx++) {
+            const rx = riverCenter + dx;
+            if (this.inBounds(rx, y)) {
+              this.grid[y][rx].terrain = 'water';
+            }
+          }
+        }
+        for (let y = 15; y <= 18; y++) {
+          for (let x = 4; x <= 7; x++) {
+            this.grid[y][x].terrain = 'water';
+          }
+        }
+
+        // 2. Arterial Avenue Grid & Continuous Bridges Across Water
+        const avenuesX = [3, 8, 18, 21];
+        const avenuesY = [3, 8, 13, 19];
+
+        for (let y = 1; y < this.size - 1; y++) {
+          for (const ax of avenuesX) {
+            this.setRoad(ax, y);
+          }
+        }
+        for (let x = 1; x < this.size - 1; x++) {
+          for (const ay of avenuesY) {
+            this.setRoad(x, ay);
+          }
+        }
+
+        // 3. West Downtown Core
+        const westTowers = [
+          [9, 4, { solarRoof: true, stories: 6, paletteIdx: 2 }],
+          [10, 4, { greenRoof: true, stories: 5, paletteIdx: 0 }],
+          [9, 5, { greenRoof: true, stories: 5, paletteIdx: 4 }],
+          [10, 5, { solarRoof: true, stories: 6, paletteIdx: 2 }],
+          [9, 6, { solarRoof: false, stories: 4, paletteIdx: 0 }],
+          [10, 6, { greenRoof: true, stories: 5, paletteIdx: 2 }],
+          [9, 7, { solarRoof: true, stories: 4, paletteIdx: 4 }],
+          [10, 7, { solarRoof: false, stories: 5, paletteIdx: 0 }],
+          [9, 9, { greenRoof: true, stories: 5, paletteIdx: 2 }],
+          [10, 9, { solarRoof: true, stories: 6, paletteIdx: 0 }],
+          [9, 10, { solarRoof: false, stories: 4, paletteIdx: 4 }],
+          [10, 10, { greenRoof: true, stories: 5, paletteIdx: 2 }],
+          [9, 11, { solarRoof: true, stories: 4, paletteIdx: 0 }]
+        ];
+        westTowers.forEach(([x, y, opts]) => this.setBuilding(x, y, 'solar_office', opts));
+
+        // 4. East Riverfront Innovation District
+        const eastTowers = [
+          [16, 4, { solarRoof: true, stories: 5, paletteIdx: 2 }],
+          [17, 4, { greenRoof: true, stories: 6, paletteIdx: 0 }],
+          [16, 5, { solarRoof: false, stories: 4, paletteIdx: 4 }],
+          [17, 5, { solarRoof: true, stories: 5, paletteIdx: 2 }],
+          [16, 6, { greenRoof: true, stories: 4, paletteIdx: 0 }],
+          [17, 6, { solarRoof: false, stories: 5, paletteIdx: 2 }],
+          [16, 9, { solarRoof: true, stories: 5, paletteIdx: 0 }],
+          [17, 9, { greenRoof: true, stories: 4, paletteIdx: 4 }],
+          [16, 10, { solarRoof: false, stories: 4, paletteIdx: 2 }],
+          [17, 10, { solarRoof: true, stories: 5, paletteIdx: 0 }],
+          [16, 11, { greenRoof: true, stories: 4, paletteIdx: 4 }]
+        ];
+        eastTowers.forEach(([x, y, opts]) => this.setBuilding(x, y, 'solar_office', opts));
+
+        // 5. Mid-Rise Biophilic Apartments
+        const apartments = [
+          [4, 4, { greenRoof: true, stories: 4, paletteIdx: 4 }],
+          [5, 4, { solarRoof: true, stories: 3, paletteIdx: 0 }],
+          [6, 4, { solarRoof: false, stories: 4, paletteIdx: 1 }],
+          [7, 4, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [4, 5, { solarRoof: false, stories: 3, paletteIdx: 0 }],
+          [7, 5, { solarRoof: true, stories: 4, paletteIdx: 1 }],
+          [4, 6, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [7, 6, { solarRoof: false, stories: 3, paletteIdx: 0 }],
+          [4, 7, { solarRoof: true, stories: 4, paletteIdx: 1 }],
+          [5, 7, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [6, 7, { solarRoof: false, stories: 3, paletteIdx: 0 }],
+          [7, 7, { solarRoof: true, stories: 4, paletteIdx: 1 }],
+          [9, 14, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [10, 14, { solarRoof: true, stories: 4, paletteIdx: 0 }],
+          [9, 15, { solarRoof: false, stories: 3, paletteIdx: 1 }],
+          [10, 15, { greenRoof: true, stories: 4, paletteIdx: 4 }],
+          [9, 16, { solarRoof: true, stories: 3, paletteIdx: 0 }],
+          [10, 16, { solarRoof: false, stories: 3, paletteIdx: 1 }],
+          [16, 14, { solarRoof: true, stories: 4, paletteIdx: 0 }],
+          [17, 14, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [16, 15, { solarRoof: false, stories: 3, paletteIdx: 1 }],
+          [17, 15, { solarRoof: true, stories: 4, paletteIdx: 0 }],
+          [16, 16, { greenRoof: true, stories: 3, paletteIdx: 4 }],
+          [17, 16, { solarRoof: false, stories: 3, paletteIdx: 1 }]
+        ];
+        apartments.forEach(([x, y, opts]) => this.setBuilding(x, y, 'green_apartment', opts));
+
+        // 6. Timber Eco-Homes & Garden Cottages
+        const homes = [
+          [1, 1, { solarRoof: true, paletteIdx: 1 }],
+          [2, 1, { greenRoof: true, paletteIdx: 3 }],
+          [4, 1, { solarRoof: false, paletteIdx: 1 }],
+          [5, 1, { solarRoof: true, paletteIdx: 3 }],
+          [6, 1, { greenRoof: false, paletteIdx: 0 }],
+          [7, 1, { solarRoof: true, paletteIdx: 1 }],
+          [9, 1, { greenRoof: true, paletteIdx: 3 }],
+          [10, 1, { solarRoof: false, paletteIdx: 1 }],
+          [1, 2, { solarRoof: false, paletteIdx: 3 }],
+          [2, 2, { solarRoof: true, paletteIdx: 1 }],
+          [4, 2, { greenRoof: true, paletteIdx: 0 }],
+          [5, 2, { solarRoof: false, paletteIdx: 3 }],
+          [6, 2, { solarRoof: true, paletteIdx: 1 }],
+          [7, 2, { greenRoof: false, paletteIdx: 3 }],
+          [9, 2, { solarRoof: true, paletteIdx: 1 }],
+          [10, 2, { greenRoof: true, paletteIdx: 0 }],
+          [1, 4, { solarRoof: true, paletteIdx: 1 }],
+          [2, 4, { greenRoof: false, paletteIdx: 3 }],
+          [1, 5, { solarRoof: false, paletteIdx: 0 }],
+          [2, 5, { solarRoof: true, paletteIdx: 1 }],
+          [1, 6, { greenRoof: true, paletteIdx: 3 }],
+          [2, 6, { solarRoof: false, paletteIdx: 1 }],
+          [1, 7, { solarRoof: true, paletteIdx: 0 }],
+          [2, 7, { greenRoof: true, paletteIdx: 3 }],
+          [1, 9, { solarRoof: false, paletteIdx: 1 }],
+          [2, 9, { solarRoof: true, paletteIdx: 3 }],
+          [1, 10, { greenRoof: true, paletteIdx: 0 }],
+          [2, 10, { solarRoof: false, paletteIdx: 1 }],
+          [1, 11, { solarRoof: true, paletteIdx: 3 }],
+          [2, 11, { greenRoof: false, paletteIdx: 1 }],
+          [1, 14, { solarRoof: true, paletteIdx: 1 }],
+          [2, 14, { greenRoof: true, paletteIdx: 3 }],
+          [1, 15, { solarRoof: false, paletteIdx: 0 }],
+          [2, 15, { solarRoof: true, paletteIdx: 1 }],
+          [1, 16, { greenRoof: false, paletteIdx: 3 }],
+          [2, 16, { solarRoof: true, paletteIdx: 1 }],
+          [1, 17, { greenRoof: true, paletteIdx: 0 }],
+          [2, 17, { solarRoof: false, paletteIdx: 3 }],
+          [1, 20, { solarRoof: true, paletteIdx: 1 }],
+          [2, 20, { greenRoof: true, paletteIdx: 3 }],
+          [4, 20, { solarRoof: false, paletteIdx: 0 }],
+          [5, 20, { solarRoof: true, paletteIdx: 1 }],
+          [6, 20, { greenRoof: false, paletteIdx: 3 }],
+          [7, 20, { solarRoof: true, paletteIdx: 1 }],
+          [9, 20, { greenRoof: true, paletteIdx: 0 }],
+          [10, 20, { solarRoof: false, paletteIdx: 3 }],
+          [1, 21, { solarRoof: false, paletteIdx: 1 }],
+          [2, 21, { solarRoof: true, paletteIdx: 3 }],
+          [4, 21, { greenRoof: true, paletteIdx: 1 }],
+          [5, 21, { solarRoof: false, paletteIdx: 0 }],
+          [6, 21, { solarRoof: true, paletteIdx: 3 }],
+          [7, 21, { greenRoof: false, paletteIdx: 1 }],
+          [9, 21, { solarRoof: true, paletteIdx: 3 }],
+          [10, 21, { greenRoof: true, paletteIdx: 1 }],
+          [16, 20, { solarRoof: true, paletteIdx: 1 }],
+          [17, 20, { greenRoof: false, paletteIdx: 3 }],
+          [19, 20, { solarRoof: true, paletteIdx: 0 }],
+          [20, 20, { greenRoof: true, paletteIdx: 1 }],
+          [16, 21, { solarRoof: false, paletteIdx: 3 }],
+          [17, 21, { solarRoof: true, paletteIdx: 1 }],
+          [19, 21, { greenRoof: false, paletteIdx: 3 }],
+          [20, 21, { solarRoof: true, paletteIdx: 0 }]
+        ];
+        homes.forEach(([x, y, opts]) => this.setBuilding(x, y, 'eco_house', opts));
+
+        // 7. Parks, Playgrounds & Community Gardens
+        const parks = [
+          [5, 5], [6, 5], [5, 6], [6, 6],
+          [5, 10], [6, 10], [5, 11], [6, 11],
+          [5, 14], [6, 14],
+          [17, 17], [17, 18]
+        ];
+        parks.forEach(([x, y]) => this.setBuilding(x, y, 'eco_park'));
+
+        const gardens = [
+          [4, 10], [7, 10], [4, 11], [7, 11],
+          [4, 14], [7, 14],
+          [9, 17], [10, 17],
+          [16, 17], [16, 18]
+        ];
+        gardens.forEach(([x, y]) => this.setBuilding(x, y, 'community_garden'));
+
+        // 8. Expanded Renewable Energy Sector (East Ridge Wind Turbines & Solar Array Farms)
+        const turbines = [
+          [19, 1], [20, 1], [22, 1],
+          [19, 4], [20, 4], [22, 4],
+          [19, 7], [20, 7], [22, 7],
+          [19, 10], [22, 10],
+          [19, 14], [22, 14]
+        ];
+        turbines.forEach(([x, y]) => this.setBuilding(x, y, 'wind_turbine'));
+
+        const solarFarms = [
+          [16, 1], [17, 1], [16, 2], [17, 2],
+          [19, 2], [20, 2], [22, 2],
+          [19, 5], [20, 5], [22, 5],
+          [19, 6], [20, 6], [22, 6],
+          [19, 9], [20, 9], [22, 9],
+          [19, 11], [20, 11], [22, 11],
+          [19, 15], [20, 15], [22, 15],
+          [19, 16], [20, 16], [22, 16]
+        ];
+        solarFarms.forEach(([x, y]) => this.setBuilding(x, y, 'solar_array'));
+
+        const microgrids = [[20, 10], [20, 14], [17, 7]];
+        microgrids.forEach(([x, y]) => this.setBuilding(x, y, 'battery_hub'));
+
+        // 9. Elevated Sky-Train Station & Sustainable Mobility Hubs
+        this.setBuilding(11, 2, 'train_station');
+        this.setBuilding(11, 18, 'train_station');
+
+        const bikeHubs = [[7, 9], [10, 12], [17, 12], [4, 12], [19, 17]];
+        bikeHubs.forEach(([x, y]) => this.setBuilding(x, y, 'bike_station'));
+
+        const evStations = [[9, 12], [16, 12], [7, 12], [20, 17]];
+        evStations.forEach(([x, y]) => this.setBuilding(x, y, 'ev_charger'));
+
+        // 10. Natural Tree Groves along Riverbanks & City Perimeter
+        const groveCoords = [
+          [11, 4], [11, 5], [11, 6], [11, 7],
+          [11, 9], [11, 10], [11, 11],
+          [11, 14], [11, 15], [11, 16], [11, 17],
+          [15, 4], [15, 5], [15, 6], [15, 7],
+          [15, 9], [15, 10], [15, 11],
+          [15, 14], [15, 15], [15, 16], [15, 17], [15, 18],
+          [0, 3], [0, 8], [0, 13], [0, 19],
+          [23, 3], [23, 8], [23, 13], [23, 19],
+          [4, 9], [7, 9], [9, 18], [10, 18]
+        ];
+        groveCoords.forEach(([x, y]) => {
+          const t = this.getTile(x, y);
+          if (t && t.terrain === 'grass' && !t.building) {
+            this.setBuilding(x, y, 'tree_grove');
+          }
+        });
+
+        // 11. Street-Lining Trees on Empty Grass Tiles Adjacent to Roads
+        for (let y = 0; y < this.size; y++) {
+          for (let x = 0; x < this.size; x++) {
+            const tile = this.grid[y][x];
+            if (tile.terrain === 'grass' && !tile.building) {
+              const adjRoad =
+                this.isRoadTile(x + 1, y) ||
+                this.isRoadTile(x - 1, y) ||
+                this.isRoadTile(x, y + 1) ||
+                this.isRoadTile(x, y - 1);
+              if (adjRoad) {
+                tile.streetTree = true;
+              }
+            }
+          }
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * TRAFFIC, SKY-TRAIN & PEDESTRIAN SIMULATION
+     * ============================================================================
+     */
+    class TrafficSystem {
+      constructor(map) {
+        this.map = map;
+        this.vehicles = [];
+        this.pedestrians = [];
+        this.trainLoop = [
+          { x: 2.5, y: 2.5 },
+          { x: 21.5, y: 2.5 },
+          { x: 21.5, y: 18.5 },
+          { x: 2.5, y: 18.5 }
+        ];
+        this.trainProgress = 0;
+        this.spawnInitialAgents();
+      }
+
+      spawnInitialAgents() {
+        this.vehicles = [];
+        this.pedestrians = [];
+
+        const roadTiles = [];
+        for (let y = 1; y < this.map.size - 1; y++) {
+          for (let x = 1; x < this.map.size - 1; x++) {
+            if (this.map.isRoadTile(x, y)) roadTiles.push({ x, y });
+          }
+        }
+
+        const vehicleStyles = [
+          { kind: 'ev_car', color: '#38bdf8', speed: 1.55 },
+          { kind: 'ev_car', color: '#34d399', speed: 1.65 },
+          { kind: 'ev_car', color: '#f8fafc', speed: 1.5 },
+          { kind: 'eco_bus', color: '#10b981', speed: 1.15 },
+          { kind: 'cyclist', color: '#facc15', speed: 0.95 }
+        ];
+
+        for (let i = 0; i < 32 && roadTiles.length > 0; i++) {
+          const spot = roadTiles[(i * 11) % roadTiles.length];
+          const dirs = this.getValidDirs(spot.x, spot.y);
+          if (dirs.length === 0) continue;
+          const dir = dirs[i % dirs.length];
+          const style = vehicleStyles[i % vehicleStyles.length];
+          this.vehicles.push({
+            x: spot.x + 0.5,
+            y: spot.y + 0.5,
+            tx: spot.x + dir.dx + 0.5,
+            ty: spot.y + dir.dy + 0.5,
+            dx: dir.dx,
+            dy: dir.dy,
+            kind: style.kind,
+            color: style.color,
+            speed: style.speed
+          });
+        }
+
+        const parkOrGrass = [];
+        for (let y = 1; y < this.map.size - 1; y++) {
+          for (let x = 1; x < this.map.size - 1; x++) {
+            const t = this.map.getTile(x, y);
+            if (t && t.terrain === 'grass' && (!t.building || t.building.type === 'eco_park' || t.building.type === 'community_garden')) {
+              parkOrGrass.push({ x, y });
+            }
+          }
+        }
+
+        const shirtColors = ['#f43f5e', '#3b82f6', '#eab308', '#a855f7', '#ec4899', '#14b8a6'];
+        for (let i = 0; i < 40 && parkOrGrass.length > 0; i++) {
+          const spot = parkOrGrass[(i * 7) % parkOrGrass.length];
+          this.pedestrians.push({
+            x: spot.x + 0.25 + (i % 3) * 0.22,
+            y: spot.y + 0.25 + ((i + 1) % 3) * 0.22,
+            vx: ((i % 2 === 0 ? 1 : -1) * 0.22),
+            vy: (((i + 1) % 2 === 0 ? 1 : -1) * 0.18),
+            color: shirtColors[i % shirtColors.length],
+            stepPhase: i * 0.9
+          });
+        }
+      }
+
+      getValidDirs(gx, gy) {
+        const candidates = [
+          { dx: 1, dy: 0 },
+          { dx: -1, dy: 0 },
+          { dx: 0, dy: 1 },
+          { dx: 0, dy: -1 }
+        ];
+        return candidates.filter(d => this.map.isRoadTile(gx + d.dx, gy + d.dy));
+      }
+
+      update(dt) {
+        this.trainProgress = (this.trainProgress + dt * 0.048) % 1;
+
+        for (const v of this.vehicles) {
+          const distX = v.tx - v.x;
+          const distY = v.ty - v.y;
+          const dist = Math.hypot(distX, distY);
+          const step = v.speed * dt;
+
+          if (dist <= step || dist < 0.02) {
+            v.x = v.tx;
+            v.y = v.ty;
+            const gx = Math.floor(v.x);
+            const gy = Math.floor(v.y);
+            const dirs = this.getValidDirs(gx, gy);
+            if (dirs.length > 0) {
+              const nonReverse = dirs.filter(d => !(d.dx === -v.dx && d.dy === -v.dy));
+              const pool = nonReverse.length > 0 ? nonReverse : dirs;
+              const next = pool[Math.floor(Math.random() * pool.length)];
+              v.dx = next.dx;
+              v.dy = next.dy;
+              v.tx = gx + next.dx + 0.5;
+              v.ty = gy + next.dy + 0.5;
+            }
+          } else {
+            v.x += (distX / dist) * step;
+            v.y += (distY / dist) * step;
+          }
+        }
+
+        for (const p of this.pedestrians) {
+          p.stepPhase += dt * 7;
+          const nx = p.x + p.vx * dt;
+          const ny = p.y + p.vy * dt;
+          const tile = this.map.getTile(Math.floor(nx), Math.floor(ny));
+          if (
+            tile &&
+            tile.terrain !== 'water' &&
+            (!tile.building || tile.building.type === 'eco_park' || tile.building.type === 'community_garden')
+          ) {
+            p.x = nx;
+            p.y = ny;
+          } else {
+            p.vx = -p.vx;
+            p.vy = -p.vy;
+          }
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 2.5D ISOMETRIC RENDERER WITH CONTINUOUS CABLE-STAYED RIVER BRIDGES
+     * ============================================================================
+     */
+    class IsoRenderer {
+      constructor(canvas, map, traffic) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d');
+        this.map = map;
+        this.traffic = traffic;
+
+        this.tileW = 68;
+        this.tileH = 34;
+
+        this.camX = 0;
+        this.camY = 0;
+        this.zoom = 1.0;
+
+        this.hoverTile = null;
+        this.selectedTool = 'inspect';
+        this.animTime = 0;
+
+        this.resize();
+        this.centerCamera();
+      }
+
+      resize() {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        this.canvas.width = Math.floor(window.innerWidth * dpr);
+        this.canvas.height = Math.floor(window.innerHeight * dpr);
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+
+      centerCamera() {
+        const centerGrid = (this.map.size - 1) / 2;
+        const isoCenter = this.gridToIso(centerGrid, centerGrid);
+        this.camX = window.innerWidth / 2 - isoCenter.x * this.zoom;
+        this.camY = window.innerHeight / 2 - isoCenter.y * this.zoom + 24;
+      }
+
+      gridToIso(gx, gy) {
+        return {
+          x: (gx - gy) * (this.tileW / 2),
+          y: (gx + gy) * (this.tileH / 2)
+        };
+      }
+
+      screenToGrid(sx, sy) {
+        const wx = (sx - this.camX) / this.zoom;
+        const wy = (sy - this.camY) / this.zoom;
+        const hw = this.tileW / 2;
+        const hh = this.tileH / 2;
+        const gx = (wx / hw + wy / hh) / 2;
+        const gy = (wy / hh - wx / hw) / 2;
+        return { x: Math.floor(gx), y: Math.floor(gy) };
+      }
+
+      getBridgeSpanInfo(gx, gy, isNS) {
+        let start = isNS ? gy : gx;
+        let end = start;
+        while (true) {
+          const prev = this.map.getTile(isNS ? gx : start - 1, isNS ? start - 1 : gy);
+          if (prev && prev.terrain === 'bridge') start--;
+          else break;
+        }
+        while (true) {
+          const next = this.map.getTile(isNS ? gx : end + 1, isNS ? end + 1 : gy);
+          if (next && next.terrain === 'bridge') end++;
+          else break;
+        }
+        const total = Math.max(1, end - start + 1);
+        const idx = Math.max(0, (isNS ? gy : gx) - start);
+        const t0 = idx / total;
+        const t1 = Math.min(1, (idx + 1) / total);
+        const arch0 = Math.sin(t0 * Math.PI) * 9.5;
+        const arch1 = Math.sin(t1 * Math.PI) * 9.5;
+        return { idx, total, t0, t1, arch0, arch1 };
+      }
+
+      getBridgeDeckCorners(px, py, gx, gy, isNS) {
+        const hw = this.tileW / 2;
+        const hh = this.tileH / 2;
+        const span = this.getBridgeSpanInfo(gx, gy, isNS);
+        // Flat, straight isometric deck aligned flush with riverbank roads
+        const lift = 3.5;
+        return {
+          top: { x: px, y: py - hh - lift },
+          right: { x: px + hw, y: py - lift },
+          bottom: { x: px, y: py + hh - lift },
+          left: { x: px - hw, y: py - lift },
+          span
+        };
+      }
+
+      getBridgeElevation(gx, gy) {
+        const tx = Math.floor(gx);
+        const ty = Math.floor(gy);
+        const tile = this.map.getTile(tx, ty);
+        if (!tile || tile.terrain !== 'bridge') return 0;
+        return 3.5;
+      }
+
+      render(dt) {
+        this.animTime += dt;
+        const ctx = this.ctx;
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        const skyGrad = ctx.createLinearGradient(0, 0, 0, h);
+        skyGrad.addColorStop(0, '#0f291e');
+        skyGrad.addColorStop(0.5, '#163a2a');
+        skyGrad.addColorStop(1, '#1d4d38');
+        ctx.fillStyle = skyGrad;
+        ctx.fillRect(0, 0, w, h);
+
+        ctx.save();
+        ctx.translate(this.camX, this.camY);
+        ctx.scale(this.zoom, this.zoom);
+
+        const N = this.map.size;
+
+        // Pass 1: Base Terrain Tiles (Water, Grass, Ground Roads)
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            const tile = this.map.getTile(x, y);
+            const pos = this.gridToIso(x, y);
+            this.drawTileBase(ctx, pos.x, pos.y, tile);
+          }
+        }
+
+        // Hover & Area-of-Effect Preview
+        if (this.hoverTile && this.map.inBounds(this.hoverTile.x, this.hoverTile.y)) {
+          this.drawHoverOverlay(ctx, this.hoverTile.x, this.hoverTile.y);
+        }
+
+        // Pass 2: Depth-Sorted 3D Renderables (Bridges, Buildings, Trees, Vehicles, Pedestrians)
+        const renderables = [];
+
+        for (let y = 0; y < N; y++) {
+          for (let x = 0; x < N; x++) {
+            const tile = this.map.getTile(x, y);
+            const pos = this.gridToIso(x, y);
+            const depth = x + y;
+
+            if (tile.terrain === 'bridge') {
+              const hasEW = this.map.isRoadTile(x - 1, y) || this.map.isRoadTile(x + 1, y);
+              const hasNS = this.map.isRoadTile(x, y - 1) || this.map.isRoadTile(x, y + 1);
+              const isNS = hasNS && !hasEW;
+              renderables.push({
+                depth: depth - 0.25,
+                draw: () => this.drawBridgeDeck(ctx, pos.x, pos.y, x, y, isNS)
+              });
+              renderables.push({
+                depth: depth + 0.35,
+                draw: () => this.drawBridgeFrontRailing(ctx, pos.x, pos.y, x, y, isNS)
+              });
+            }
+
+            if (tile.streetTree) {
+              renderables.push({
+                depth: depth + 0.15,
+                draw: () => this.drawStylizedTree(ctx, pos.x, pos.y - 3, 0.72, '#15803d', '#22c55e')
+              });
+            }
+
+            if (tile.building) {
+              renderables.push({
+                depth: depth + 0.25,
+                draw: () => this.drawStructure(ctx, pos.x, pos.y, tile.building)
+              });
+            }
+          }
+        }
+
+        for (const p of this.traffic.pedestrians) {
+          const pos = this.gridToIso(p.x - 0.5, p.y - 0.5);
+          const elev = this.getBridgeElevation(p.x, p.y);
+          renderables.push({
+            depth: p.x + p.y - 0.85,
+            draw: () => this.drawPedestrian(ctx, pos.x, pos.y - elev, p)
+          });
+        }
+
+        for (const v of this.traffic.vehicles) {
+          const pos = this.gridToIso(v.x - 0.5, v.y - 0.5);
+          const elev = this.getBridgeElevation(v.x, v.y);
+          renderables.push({
+            depth: v.x + v.y - 0.8,
+            draw: () => this.drawVehicle(ctx, pos.x, pos.y - elev, v)
+          });
+        }
+
+        renderables.sort((a, b) => a.depth - b.depth);
+        for (const item of renderables) {
+          item.draw();
+        }
+
+        // Pass 3: Elevated Sky-Train Track & Maglev Train above the Metropolis
+        this.drawElevatedSkyTrain(ctx);
+
+        ctx.restore();
+      }
+
+      drawTileBase(ctx, px, py, tile) {
+        const hw = this.tileW / 2;
+        const hh = this.tileH / 2;
+
+        // 3D Soil / Water Skirt on Outer South-West & South-East Map Edges
+        if (tile.y === this.map.size - 1) {
+          ctx.beginPath();
+          ctx.moveTo(px - hw, py);
+          ctx.lineTo(px, py + hh);
+          ctx.lineTo(px, py + hh + 12);
+          ctx.lineTo(px - hw, py + 12);
+          ctx.closePath();
+          ctx.fillStyle = tile.terrain === 'water' || tile.terrain === 'bridge' ? '#0284c7' : '#3f2e21';
+          ctx.fill();
+        }
+        if (tile.x === this.map.size - 1) {
+          ctx.beginPath();
+          ctx.moveTo(px, py + hh);
+          ctx.lineTo(px + hw, py);
+          ctx.lineTo(px + hw, py + 12);
+          ctx.lineTo(px, py + hh + 12);
+          ctx.closePath();
+          ctx.fillStyle = tile.terrain === 'water' || tile.terrain === 'bridge' ? '#0369a1' : '#2d2016';
+          ctx.fill();
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(px, py - hh);
+        ctx.lineTo(px + hw, py);
+        ctx.lineTo(px, py + hh);
+        ctx.lineTo(px - hw, py);
+        ctx.closePath();
+
+        if (tile.terrain === 'water' || tile.terrain === 'bridge') {
+          const wave = Math.sin(this.animTime * 2.2 + tile.x * 0.8 + tile.y * 0.6) * 6;
+          ctx.fillStyle = `rgb(${14 + wave}, ${148 + wave}, ${212 + wave})`;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(186, 230, 253, 0.35)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(px - 10, py + Math.sin(this.animTime * 3 + tile.y) * 2);
+          ctx.lineTo(px + 10, py + Math.sin(this.animTime * 3 + tile.y) * 2);
+          ctx.stroke();
+        } else if (tile.terrain === 'road') {
+          ctx.fillStyle = '#334155';
+          ctx.fill();
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.2;
+          ctx.stroke();
+
+          ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 4]);
+          const nN = this.map.isRoadTile(tile.x, tile.y - 1);
+          const nS = this.map.isRoadTile(tile.x, tile.y + 1);
+          const nW = this.map.isRoadTile(tile.x - 1, tile.y);
+          const nE = this.map.isRoadTile(tile.x + 1, tile.y);
+          ctx.beginPath();
+          if (nN || nS) {
+            ctx.moveTo(px - hw / 2, py - hh / 2);
+            ctx.lineTo(px + hw / 2, py + hh / 2);
+          }
+          if (nW || nE) {
+            ctx.moveTo(px + hw / 2, py - hh / 2);
+            ctx.lineTo(px - hw / 2, py + hh / 2);
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+        } else {
+          const checker = (tile.x + tile.y) % 2 === 0;
+          ctx.fillStyle = checker ? '#4ade80' : '#38c86e';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(22, 101, 52, 0.16)';
+          ctx.lineWidth = 0.8;
+          ctx.stroke();
+
+          if (tile.flowers && !tile.building && !tile.streetTree) {
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(px - 4, py - 1, 2, 2);
+            ctx.fillStyle = '#f472b6';
+            ctx.fillRect(px + 5, py + 2, 2, 2);
+          }
+        }
+      }
+
+      drawBridgeDeck(ctx, px, py, gx, gy, isNS) {
+        const hw = this.tileW / 2;
+        const hh = this.tileH / 2;
+        const d = this.getBridgeDeckCorners(px, py, gx, gy, isNS);
+        const slabThick = 5.5;
+
+        // 1. River water shadow & masonry pier
+        ctx.save();
+        ctx.fillStyle = 'rgba(7, 45, 72, 0.36)';
+        ctx.beginPath();
+        ctx.moveTo(px, py - hh + 4);
+        ctx.lineTo(px + hw, py + 4);
+        ctx.lineTo(px, py + hh + 4);
+        ctx.lineTo(px - hw, py + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        const pierX = isNS ? px + 4 : px - 4;
+        const pierY = py + 5;
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.moveTo(pierX - 6, pierY - 8);
+        ctx.lineTo(pierX + 6, pierY - 8);
+        ctx.lineTo(pierX + 7.5, pierY + 7);
+        ctx.lineTo(pierX - 7.5, pierY + 7);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(224, 242, 254, 0.65)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath();
+        ctx.ellipse(pierX, pierY + 7, 9.5, 4, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+
+        // 2. 3D Steel & Stone Side Girder Fascia
+        ctx.fillStyle = '#94a3b8';
+        ctx.beginPath();
+        ctx.moveTo(d.left.x, d.left.y);
+        ctx.lineTo(d.bottom.x, d.bottom.y);
+        ctx.lineTo(d.bottom.x, d.bottom.y + slabThick);
+        ctx.lineTo(d.left.x, d.left.y + slabThick);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#64748b';
+        ctx.beginPath();
+        ctx.moveTo(d.bottom.x, d.bottom.y);
+        ctx.lineTo(d.right.x, d.right.y);
+        ctx.lineTo(d.right.x, d.right.y + slabThick);
+        ctx.lineTo(d.bottom.x, d.bottom.y + slabThick);
+        ctx.closePath();
+        ctx.fill();
+
+        // 3. Elevated Bridge Deck & Pedestrian Sidewalk Curbs
+        ctx.beginPath();
+        ctx.moveTo(d.top.x, d.top.y);
+        ctx.lineTo(d.right.x, d.right.y);
+        ctx.lineTo(d.bottom.x, d.bottom.y);
+        ctx.lineTo(d.left.x, d.left.y);
+        ctx.closePath();
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fill();
+
+        // Inset Asphalt Roadway
+        const lerp = (a, b, t) => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+        let rA, rB, rC, rD;
+        if (isNS) {
+          // Connects Top-Right edge (y-1) to Bottom-Left edge (y+1)
+          rA = lerp(d.top, d.right, 0.14);
+          rB = lerp(d.top, d.right, 0.86);
+          rC = lerp(d.left, d.bottom, 0.86);
+          rD = lerp(d.left, d.bottom, 0.14);
+        } else {
+          // Connects Top-Left edge (x-1) to Bottom-Right edge (x+1)
+          rA = lerp(d.top, d.left, 0.14);
+          rB = lerp(d.top, d.left, 0.86);
+          rC = lerp(d.right, d.bottom, 0.86);
+          rD = lerp(d.right, d.bottom, 0.14);
+        }
+        ctx.beginPath();
+        ctx.moveTo(rA.x, rA.y);
+        ctx.lineTo(rB.x, rB.y);
+        ctx.lineTo(rC.x, rC.y);
+        ctx.lineTo(rD.x, rD.y);
+        ctx.closePath();
+        ctx.fillStyle = '#334155';
+        ctx.fill();
+
+        // 4. Crisp Center Lane Markings
+        const startMid = lerp(rA, rB, 0.5);
+        const endMid = lerp(rD, rC, 0.5);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath();
+        ctx.moveTo(startMid.x, startMid.y);
+        ctx.lineTo(endMid.x, endMid.y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // 5. Back Cable-Stayed Arch & Parapet Railing (parallel to traffic direction)
+        const backA = isNS ? d.left : d.top;
+        const backB = isNS ? d.top : d.right;
+        this.drawBridgeParapetSegment(ctx, backA, backB, true, d.span);
+      }
+
+      drawBridgeFrontRailing(ctx, px, py, gx, gy, isNS) {
+        const d = this.getBridgeDeckCorners(px, py, gx, gy, isNS);
+        const frontA = isNS ? d.bottom : d.left;
+        const frontB = isNS ? d.right : d.bottom;
+        this.drawBridgeParapetSegment(ctx, frontA, frontB, false, d.span);
+      }
+
+      drawBridgeParapetSegment(ctx, pA, pB, isBack, span) {
+        const railH = 6;
+        ctx.save();
+
+        // Parapet wall
+        ctx.fillStyle = isBack ? 'rgba(203, 213, 225, 0.88)' : 'rgba(241, 245, 249, 0.96)';
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y);
+        ctx.lineTo(pB.x, pB.y);
+        ctx.lineTo(pB.x, pB.y - railH);
+        ctx.lineTo(pA.x, pA.y - railH);
+        ctx.closePath();
+        ctx.fill();
+
+        // Emerald eco-steel top handrail
+        ctx.strokeStyle = '#0d9488';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(pA.x, pA.y - railH);
+        ctx.lineTo(pB.x, pB.y - railH);
+        ctx.stroke();
+
+        // Vertical balusters
+        ctx.strokeStyle = 'rgba(100, 116, 139, 0.55)';
+        ctx.lineWidth = 0.9;
+        for (const t of [0.25, 0.5, 0.75]) {
+          const bx = pA.x + (pB.x - pA.x) * t;
+          const by = pA.y + (pB.y - pA.y) * t;
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          ctx.lineTo(bx, by - railH);
+          ctx.stroke();
+        }
+
+        // Grand Cable-Stayed Pylon Tower & Suspension Cables at the center of the bridge span
+        const mx = (pA.x + pB.x) * 0.5;
+        const my = (pA.y + pB.y) * 0.5 - railH;
+        const isTowerTile = span.idx === Math.floor(span.total / 2);
+
+        if (isTowerTile) {
+          const towerH = 26;
+          // Tapered white & teal pylon
+          ctx.fillStyle = isBack ? '#cbd5e1' : '#f8fafc';
+          ctx.beginPath();
+          ctx.moveTo(mx - 2.4, my + 2);
+          ctx.lineTo(mx + 2.4, my + 2);
+          ctx.lineTo(mx + 1.2, my - towerH);
+          ctx.lineTo(mx - 1.2, my - towerH);
+          ctx.closePath();
+          ctx.fill();
+          ctx.strokeStyle = '#0f766e';
+          ctx.lineWidth = 0.9;
+          ctx.stroke();
+
+          // Glowing beacon on pylon spire
+          ctx.fillStyle = '#38bdf8';
+          ctx.beginPath();
+          ctx.arc(mx, my - towerH - 1.5, 2, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Golden-white suspension stay cables radiating down to deck
+          ctx.strokeStyle = isBack ? 'rgba(253, 224, 71, 0.65)' : 'rgba(254, 240, 138, 0.85)';
+          ctx.lineWidth = 1;
+          for (const t of [0.05, 0.25, 0.75, 0.95]) {
+            const cx = pA.x + (pB.x - pA.x) * t;
+            const cy = pA.y + (pB.y - pA.y) * t - railH;
+            ctx.beginPath();
+            ctx.moveTo(mx, my - towerH + 4);
+            ctx.lineTo(cx, cy);
+            ctx.stroke();
+          }
+        } else {
+          // Warm LED pedestrian streetlamp on approach spans
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 1.3;
+          ctx.beginPath();
+          ctx.moveTo(mx, my);
+          ctx.lineTo(mx, my - 9);
+          ctx.stroke();
+
+          ctx.fillStyle = '#fef08a';
+          ctx.beginPath();
+          ctx.arc(mx, my - 9.5, 2.1, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+      }
+
+      drawHoverOverlay(ctx, gx, gy) {
+        const pos = this.gridToIso(gx, gy);
+        const hw = this.tileW / 2;
+        const hh = this.tileH / 2;
+        const tile = this.map.getTile(gx, gy);
+
+        const isEcoAoE = ['tree_grove', 'eco_park', 'community_garden'].includes(this.selectedTool);
+        if (isEcoAoE) {
+          for (let dy = -2; dy <= 2; dy++) {
+            for (let dx = -2; dx <= 2; dx++) {
+              if (Math.abs(dx) + Math.abs(dy) <= 2 && this.map.inBounds(gx + dx, gy + dy)) {
+                const aPos = this.gridToIso(gx + dx, gy + dy);
+                ctx.beginPath();
+                ctx.moveTo(aPos.x, aPos.y - hh);
+                ctx.lineTo(aPos.x + hw, aPos.y);
+                ctx.lineTo(aPos.x, aPos.y + hh);
+                ctx.lineTo(aPos.x - hw, aPos.y);
+                ctx.closePath();
+                ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+                ctx.fill();
+              }
+            }
+          }
+        }
+
+        let valid = true;
+        if (this.selectedTool === 'eco_road') {
+          valid = tile.terrain !== 'road' && tile.terrain !== 'bridge';
+        } else if (this.selectedTool === 'bulldoze') {
+          valid = Boolean(tile.building || tile.terrain === 'road' || tile.terrain === 'bridge');
+        } else if (this.selectedTool !== 'inspect') {
+          valid = tile.terrain === 'grass' && !tile.building;
+        }
+
+        ctx.beginPath();
+        ctx.moveTo(pos.x, pos.y - hh);
+        ctx.lineTo(pos.x + hw, pos.y);
+        ctx.lineTo(pos.x, pos.y + hh);
+        ctx.lineTo(pos.x - hw, pos.y);
+        ctx.closePath();
+        ctx.fillStyle = valid ? 'rgba(255, 255, 255, 0.28)' : 'rgba(239, 68, 68, 0.35)';
+        ctx.fill();
+        ctx.strokeStyle = valid ? '#ffffff' : '#f87171';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        if (this.selectedTool !== 'inspect' && this.selectedTool !== 'bulldoze' && valid) {
+          ctx.save();
+          ctx.globalAlpha = 0.65;
+          if (this.selectedTool === 'eco_road') {
+            ctx.fillStyle = tile.terrain === 'water' ? '#94a3b8' : '#334155';
+            ctx.fill();
+          } else {
+            this.drawStructure(ctx, pos.x, pos.y, {
+              type: this.selectedTool,
+              solarRoof: false,
+              greenRoof: false,
+              stories: this.map.defaultStories(this.selectedTool, gx, gy),
+              palette: BUILDING_PALETTES[0],
+              phase: 0
+            });
+          }
+          ctx.restore();
+        }
+      }
+
+      drawIsoBox(ctx, cx, cy, w, d, h, colors, withWindows = false) {
+        const hw = w / 2;
+        const hh = d / 2;
+
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.22)';
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - hh + 3);
+        ctx.lineTo(cx + hw + 3, cy + 3);
+        ctx.lineTo(cx, cy + hh + 3);
+        ctx.lineTo(cx - hw - 1, cy + 3);
+        ctx.closePath();
+        ctx.fill();
+
+        // Left Face
+        ctx.fillStyle = colors.left;
+        ctx.beginPath();
+        ctx.moveTo(cx - hw, cy);
+        ctx.lineTo(cx, cy + hh);
+        ctx.lineTo(cx, cy + hh - h);
+        ctx.lineTo(cx - hw, cy - h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Right Face
+        ctx.fillStyle = colors.right;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy + hh);
+        ctx.lineTo(cx + hw, cy);
+        ctx.lineTo(cx + hw, cy - h);
+        ctx.lineTo(cx, cy + hh - h);
+        ctx.closePath();
+        ctx.fill();
+
+        // Top Face
+        ctx.fillStyle = colors.top;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - hh - h);
+        ctx.lineTo(cx + hw, cy - h);
+        ctx.lineTo(cx, cy + hh - h);
+        ctx.lineTo(cx - hw, cy - h);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.strokeStyle = 'rgba(15, 23, 42, 0.14)';
+        ctx.lineWidth = 0.8;
+        ctx.stroke();
+
+        // Crisp Multi-Story Windows
+        if (withWindows && h >= 14) {
+          const floors = Math.max(1, Math.floor((h - 4) / 8));
+          for (let f = 0; f < floors; f++) {
+            const wy = cy - 6 - f * 8;
+            ctx.fillStyle = '#0284c7';
+            for (const t of [0.28, 0.68]) {
+              const lx = cx - hw * (1 - t);
+              const ly = wy + hh * t;
+              ctx.beginPath();
+              ctx.moveTo(lx - 2.2, ly - 1.5);
+              ctx.lineTo(lx + 2.2, ly + 0.7);
+              ctx.lineTo(lx + 2.2, ly - 3.3);
+              ctx.lineTo(lx - 2.2, ly - 5.5);
+              ctx.closePath();
+              ctx.fill();
+            }
+            ctx.fillStyle = '#38bdf8';
+            for (const t of [0.28, 0.68]) {
+              const rx = cx + hw * t;
+              const ry = wy + hh * (1 - t);
+              ctx.beginPath();
+              ctx.moveTo(rx - 2.2, ry + 0.7);
+              ctx.lineTo(rx + 2.2, ry - 1.5);
+              ctx.lineTo(rx + 2.2, ry - 5.5);
+              ctx.lineTo(rx - 2.2, ry - 3.3);
+              ctx.closePath();
+              ctx.fill();
+            }
+          }
+        }
+      }
+
+      drawRoofSolarPanels(ctx, cx, cy, h, w = 26, d = 13) {
+        const hw = w / 2;
+        const hh = d / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - hh - h);
+        ctx.lineTo(cx + hw, cy - h);
+        ctx.lineTo(cx, cy + hh - h);
+        ctx.lineTo(cx - hw, cy - h);
+        ctx.closePath();
+        ctx.fillStyle = '#1d4ed8';
+        ctx.fill();
+        ctx.strokeStyle = '#93c5fd';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.moveTo(cx - hw / 2, cy - hh / 2 - h);
+        ctx.lineTo(cx + hw / 2, cy + hh / 2 - h);
+        ctx.moveTo(cx + hw / 2, cy - hh / 2 - h);
+        ctx.lineTo(cx - hw / 2, cy + hh / 2 - h);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      drawRoofGarden(ctx, cx, cy, h, w = 28, d = 14) {
+        const hw = w / 2;
+        const hh = d / 2;
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - hh - h);
+        ctx.lineTo(cx + hw, cy - h);
+        ctx.lineTo(cx, cy + hh - h);
+        ctx.lineTo(cx - hw, cy - h);
+        ctx.closePath();
+        ctx.fillStyle = '#22c55e';
+        ctx.fill();
+
+        ctx.fillStyle = '#15803d';
+        ctx.beginPath();
+        ctx.arc(cx - 4, cy - h, 3, 0, Math.PI * 2);
+        ctx.arc(cx + 4, cy - h + 1, 2.6, 0, Math.PI * 2);
+        ctx.arc(cx, cy - h - 2.5, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      drawStylizedTree(ctx, cx, cy, scale = 1, darkCol = '#15803d', lightCol = '#22c55e') {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.scale(scale, scale);
+
+        ctx.fillStyle = 'rgba(0,0,0,0.18)';
+        ctx.beginPath();
+        ctx.ellipse(2, 2, 7, 3.5, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#78350f';
+        ctx.fillRect(-1.8, -8, 3.6, 8);
+
+        ctx.fillStyle = darkCol;
+        ctx.beginPath();
+        ctx.arc(-4, -10, 6.5, 0, Math.PI * 2);
+        ctx.arc(4, -10, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = lightCol;
+        ctx.beginPath();
+        ctx.arc(0, -14.5, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.restore();
+      }
+
+      drawStructure(ctx, px, py, b) {
+        switch (b.type) {
+          case 'tree_grove': {
+            this.drawStylizedTree(ctx, px - 8, py - 2, 0.9, '#166534', '#22c55e');
+            this.drawStylizedTree(ctx, px + 8, py - 1, 0.85, '#15803d', '#4ade80');
+            this.drawStylizedTree(ctx, px, py + 4, 1.0, '#14532d', '#16a34a');
+            break;
+          }
+          case 'eco_park': {
+            ctx.fillStyle = '#86efac';
+            ctx.beginPath();
+            ctx.ellipse(px, py, 20, 10, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath();
+            ctx.ellipse(px - 6, py + 1, 7, 3.8, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#e0f2fe';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            ctx.fillStyle = '#f97316';
+            ctx.fillRect(px + 5, py - 7, 6, 5);
+            ctx.strokeStyle = '#facc15';
+            ctx.lineWidth = 1.8;
+            ctx.beginPath();
+            ctx.moveTo(px + 11, py - 5);
+            ctx.lineTo(px + 16, py + 1);
+            ctx.stroke();
+
+            this.drawStylizedTree(ctx, px - 13, py - 4, 0.72, '#15803d', '#4ade80');
+            this.drawStylizedTree(ctx, px + 11, py - 6, 0.68, '#166534', '#22c55e');
+            break;
+          }
+          case 'community_garden': {
+            const beds = [
+              { dx: -7, dy: -2, crop: '#22c55e' },
+              { dx: 7, dy: -2, crop: '#f97316' },
+              { dx: -7, dy: 4, crop: '#eab308' },
+              { dx: 7, dy: 4, crop: '#4ade80' }
+            ];
+            for (const bed of beds) {
+              this.drawIsoBox(ctx, px + bed.dx, py + bed.dy, 11, 5.5, 2.5, {
+                top: '#78350f',
+                left: '#92400e',
+                right: '#451a03'
+              });
+              ctx.fillStyle = bed.crop;
+              ctx.beginPath();
+              ctx.arc(px + bed.dx - 2, py + bed.dy - 3, 2, 0, Math.PI * 2);
+              ctx.arc(px + bed.dx + 2, py + bed.dy - 3, 2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            break;
+          }
+          case 'solar_array': {
+            const panels = [
+              { dx: -8, dy: -2 },
+              { dx: 8, dy: -2 },
+              { dx: -8, dy: 5 },
+              { dx: 8, dy: 5 }
+            ];
+            for (const p of panels) {
+              ctx.fillStyle = '#64748b';
+              ctx.fillRect(px + p.dx - 1, py + p.dy - 5, 2, 5);
+              this.drawIsoBox(ctx, px + p.dx, py + p.dy - 5, 13, 6.5, 1.5, {
+                top: '#1d4ed8',
+                left: '#1e3a8a',
+                right: '#3b82f6'
+              });
+            }
+            break;
+          }
+          case 'wind_turbine': {
+            this.drawIsoBox(ctx, px, py + 2, 12, 6, 2.5, {
+              top: '#e2e8f0',
+              left: '#cbd5e1',
+              right: '#94a3b8'
+            });
+            const mastH = 38;
+            ctx.strokeStyle = '#f8fafc';
+            ctx.lineWidth = 3;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px, py - mastH);
+            ctx.stroke();
+
+            const hubY = py - mastH;
+            ctx.fillStyle = '#0ea5e9';
+            ctx.beginPath();
+            ctx.arc(px, hubY, 3, 0, Math.PI * 2);
+            ctx.fill();
+
+            const angle = this.animTime * 2.6 + b.phase;
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.1;
+            for (let i = 0; i < 3; i++) {
+              const a = angle + (i * Math.PI * 2) / 3;
+              ctx.beginPath();
+              ctx.moveTo(px, hubY);
+              ctx.lineTo(px + Math.cos(a) * 15, hubY + Math.sin(a) * 11);
+              ctx.stroke();
+            }
+            break;
+          }
+          case 'battery_hub': {
+            this.drawIsoBox(ctx, px - 7, py + 1, 14, 8, 10, {
+              top: '#f8fafc',
+              left: '#cbd5e1',
+              right: '#94a3b8'
+            });
+            this.drawIsoBox(ctx, px + 7, py + 1, 14, 8, 10, {
+              top: '#ecfdf5',
+              left: '#a7f3d0',
+              right: '#6ee7b7'
+            });
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath();
+            ctx.arc(px + 7, py - 11, 2.5, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+          }
+          case 'eco_house': {
+            const h = 11 + (b.stories - 1) * 5;
+            this.drawIsoBox(ctx, px, py + 2, 28, 14, h, b.palette, true);
+            if (b.solarRoof) {
+              this.drawRoofSolarPanels(ctx, px, py + 2, h, 22, 11);
+            } else if (b.greenRoof) {
+              this.drawRoofGarden(ctx, px, py + 2, h, 24, 12);
+            } else {
+              const roofH = 7;
+              ctx.fillStyle = '#ea580c';
+              ctx.beginPath();
+              ctx.moveTo(px, py + 2 - 7 - h - roofH);
+              ctx.lineTo(px + 14, py + 2 - h);
+              ctx.lineTo(px, py + 2 + 7 - h);
+              ctx.closePath();
+              ctx.fill();
+              ctx.fillStyle = '#c2410c';
+              ctx.beginPath();
+              ctx.moveTo(px, py + 2 - 7 - h - roofH);
+              ctx.lineTo(px, py + 2 + 7 - h);
+              ctx.lineTo(px - 14, py + 2 - h);
+              ctx.closePath();
+              ctx.fill();
+            }
+            break;
+          }
+          case 'green_apartment': {
+            const h = 22 + (b.stories - 2) * 7;
+            this.drawIsoBox(ctx, px, py + 2, 34, 17, h, b.palette, true);
+            ctx.strokeStyle = '#10b981';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(px - 17, py + 2 - h / 2);
+            ctx.lineTo(px, py + 2 + 8.5 - h / 2);
+            ctx.lineTo(px + 17, py + 2 - h / 2);
+            ctx.stroke();
+
+            if (b.solarRoof) {
+              this.drawRoofSolarPanels(ctx, px, py + 2, h, 28, 14);
+            } else if (b.greenRoof) {
+              this.drawRoofGarden(ctx, px, py + 2, h, 30, 15);
+            }
+            break;
+          }
+          case 'solar_office': {
+            const h = 32 + (b.stories - 3) * 8;
+            this.drawIsoBox(ctx, px, py + 2, 36, 18, h, b.palette, true);
+            ctx.strokeStyle = '#0ea5e9';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.moveTo(px, py + 2 - 9 - h);
+            ctx.lineTo(px, py + 2 - 9 - h - 7);
+            ctx.stroke();
+            if (b.solarRoof) {
+              this.drawRoofSolarPanels(ctx, px, py + 2, h, 30, 15);
+            } else if (b.greenRoof) {
+              this.drawRoofGarden(ctx, px, py + 2, h, 32, 16);
+            }
+            break;
+          }
+          case 'train_station': {
+            this.drawIsoBox(ctx, px, py + 2, 42, 21, 14, {
+              top: '#e0f2fe',
+              left: '#cbd5e1',
+              right: '#94a3b8'
+            }, true);
+            this.drawRoofSolarPanels(ctx, px, py + 2, 14, 34, 17);
+            break;
+          }
+          case 'bike_station': {
+            this.drawIsoBox(ctx, px, py + 2, 26, 13, 2, {
+              top: '#d1fae5',
+              left: '#6ee7b7',
+              right: '#34d399'
+            });
+            ctx.fillStyle = '#059669';
+            ctx.fillRect(px - 10, py - 8, 20, 2);
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(px - 8, py - 6, 1.5, 6);
+            ctx.fillRect(px + 7, py - 6, 1.5, 6);
+
+            for (const bx of [-5, 0, 5]) {
+              ctx.strokeStyle = '#facc15';
+              ctx.lineWidth = 1.4;
+              ctx.beginPath();
+              ctx.arc(px + bx - 1.5, py + 1, 1.8, 0, Math.PI * 2);
+              ctx.arc(px + bx + 1.5, py + 1, 1.8, 0, Math.PI * 2);
+              ctx.stroke();
+            }
+            break;
+          }
+          case 'ev_charger': {
+            this.drawIsoBox(ctx, px, py + 2, 26, 13, 2, {
+              top: '#e0f2fe',
+              left: '#bae6fd',
+              right: '#7dd3fc'
+            });
+            this.drawIsoBox(ctx, px, py - 7, 22, 11, 1.5, {
+              top: '#0284c7',
+              left: '#0369a1',
+              right: '#0ea5e9'
+            });
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillRect(px - 6, py - 6, 2, 6);
+            ctx.fillRect(px + 4, py - 6, 2, 6);
+            break;
+          }
+        }
+      }
+
+      drawElevatedSkyTrain(ctx) {
+        const loop = this.traffic.trainLoop;
+        const elev = 30;
+        const segCount = loop.length;
+
+        // 1. Concrete Support Pillars & Twin Elevated Maglev Guideway
+        for (let i = 0; i < segCount; i++) {
+          const a = loop[i];
+          const b = loop[(i + 1) % segCount];
+          const steps = 6;
+          for (let s = 0; s < steps; s++) {
+            const t = s / steps;
+            const gx = a.x + (b.x - a.x) * t;
+            const gy = a.y + (b.y - a.y) * t;
+            const base = this.gridToIso(gx, gy);
+
+            // Pillar column
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
+            ctx.fillRect(base.x - 1.8, base.y - elev, 3.6, elev);
+          }
+
+          const pA = this.gridToIso(a.x, a.y);
+          const pB = this.gridToIso(b.x, b.y);
+          ctx.strokeStyle = '#cbd5e1';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(pA.x, pA.y - elev);
+          ctx.lineTo(pB.x, pB.y - elev);
+          ctx.stroke();
+
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.moveTo(pA.x, pA.y - elev - 1);
+          ctx.lineTo(pB.x, pB.y - elev - 1);
+          ctx.stroke();
+        }
+
+        // 2. 3-Car Electric Sky-Train Gliding Smoothly Along Track
+        const carOffsets = [0, -0.022, -0.044];
+        for (let c = 0; c < carOffsets.length; c++) {
+          const prog = (this.traffic.trainProgress + carOffsets[c] + 1) % 1;
+          const totalPos = prog * segCount;
+          const segIdx = Math.floor(totalPos) % segCount;
+          const localT = totalPos - Math.floor(totalPos);
+          const p1 = loop[segIdx];
+          const p2 = loop[(segIdx + 1) % segCount];
+          const gx = p1.x + (p2.x - p1.x) * localT;
+          const gy = p1.y + (p2.y - p1.y) * localT;
+          const iso = this.gridToIso(gx, gy);
+
+          this.drawIsoBox(ctx, iso.x, iso.y - elev - 1, 13, 6.5, 4.5, {
+            top: '#f8fafc',
+            left: '#38bdf8',
+            right: '#0284c7'
+          });
+        }
+      }
+
+      drawVehicle(ctx, px, py, v) {
+        ctx.save();
+        if (v.kind === 'cyclist') {
+          ctx.fillStyle = '#facc15';
+          ctx.beginPath();
+          ctx.arc(px, py - 3, 2.4, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.2;
+          ctx.beginPath();
+          ctx.moveTo(px - 2.5, py);
+          ctx.lineTo(px + 2.5, py);
+          ctx.stroke();
+        } else if (v.kind === 'eco_bus') {
+          this.drawIsoBox(ctx, px, py, 12, 6, 4.5, {
+            top: '#34d399',
+            left: '#059669',
+            right: '#047857'
+          });
+        } else {
+          this.drawIsoBox(ctx, px, py, 8.5, 4.5, 3, {
+            top: v.color,
+            left: '#94a3b8',
+            right: '#64748b'
+          });
+        }
+        ctx.restore();
+      }
+
+      drawPedestrian(ctx, px, py, p) {
+        const bob = Math.abs(Math.sin(p.stepPhase)) * 1.4;
+        ctx.fillStyle = 'rgba(0,0,0,0.22)';
+        ctx.beginPath();
+        ctx.ellipse(px, py + 1, 2.2, 1.1, 0, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = p.color;
+        ctx.fillRect(px - 1.5, py - 5 - bob, 3, 4.5);
+
+        ctx.fillStyle = '#fde68a';
+        ctx.beginPath();
+        ctx.arc(px, py - 6.8 - bob, 1.7, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+
+    /**
+     * ============================================================================
+     * SUSTAINABILITY SIMULATION, ECONOMY & UN SDG SCORING
+     * ============================================================================
+     */
+    class EcoSimulation {
+      constructor(map) {
+        this.map = map;
+        this.funds = 4250;
+        this.grantTimer = 0;
+
+        this.stats = {
+          population: 0,
+          powerGen: 0,
+          powerUse: 0,
+          carbonNet: 0,
+          happiness: 85,
+          ecoScore: 84,
+          sdg7: 86,
+          sdg11: 82,
+          sdg13: 85,
+          sdg15: 83,
+          treeGroves: 0,
+          solarRoofs: 0,
+          greenRoofs: 0
+        };
+
+        this.quests = [
+          {
+            id: 'q_trees',
+            title: 'Expand Urban Forest to 40 Groves',
+            reward: 500,
+            completed: false,
+            check: (s) => s.treeGroves >= 40
+          },
+          {
+            id: 'q_sdg7',
+            title: 'Reach 92% on SDG 7 (Clean Energy)',
+            reward: 650,
+            completed: false,
+            check: (s) => s.sdg7 >= 92
+          },
+          {
+            id: 'q_pop',
+            title: 'Grow Metropolis Population to 13,500',
+            reward: 600,
+            completed: false,
+            check: (s) => s.population >= 13500
+          },
+          {
+            id: 'q_score',
+            title: 'Achieve 90+ Overall Eco Score',
+            reward: 850,
+            completed: false,
+            check: (s) => s.ecoScore >= 90
+          }
+        ];
+
+        this.recalculate();
+      }
+
+      recalculate() {
+        let pop = 0;
+        let powerGen = 0;
+        let powerUse = 0;
+        let carbon = 0;
+        let happyBonus = 0;
+        let treeGroves = 0;
+        let solarRoofs = 0;
+        let greenRoofs = 0;
+
+        let s7 = 52;
+        let s11 = 50;
+        let s13 = 52;
+        let s15 = 50;
+
+        for (let y = 0; y < this.map.size; y++) {
+          for (let x = 0; x < this.map.size; x++) {
+            const tile = this.map.getTile(x, y);
+            if (tile.terrain === 'road' || tile.terrain === 'bridge') {
+              carbon -= 0.25;
+            }
+            if (tile.streetTree) {
+              carbon -= 0.6;
+              s15 += 0.14;
+            }
+            const b = tile.building;
+            if (!b) continue;
+
+            const def = STRUCTURE_CATALOG[b.type];
+            if (!def) continue;
+
+            pop += def.pop || 0;
+            if ((def.power || 0) > 0) powerGen += def.power;
+            else powerUse += Math.abs(def.power || 0);
+
+            carbon += def.carbon || 0;
+            happyBonus += (def.happiness || 0) * 0.24;
+
+            if (def.sdg) {
+              s7 += (def.sdg.sdg7 || 0) * 0.42;
+              s11 += (def.sdg.sdg11 || 0) * 0.42;
+              s13 += (def.sdg.sdg13 || 0) * 0.42;
+              s15 += (def.sdg.sdg15 || 0) * 0.42;
+            }
+
+            if (b.type === 'tree_grove') treeGroves++;
+            if (b.solarRoof) {
+              solarRoofs++;
+              powerGen += 6;
+              carbon -= 3;
+              s7 += 0.7;
+              s13 += 0.5;
+            }
+            if (b.greenRoof) {
+              greenRoofs++;
+              carbon -= 3;
+              happyBonus += 0.4;
+              s11 += 0.6;
+              s15 += 0.7;
+            }
+          }
+        }
+
+        const powerSurplus = powerGen - powerUse;
+        if (powerSurplus < 0) {
+          happyBonus -= Math.abs(powerSurplus) * 0.45;
+          s7 -= Math.abs(powerSurplus) * 0.35;
+        } else {
+          s7 += Math.min(8, powerSurplus * 0.15);
+        }
+
+        const clamp = (v) => Math.max(12, Math.min(100, Math.round(v)));
+
+        this.stats.population = pop;
+        this.stats.powerGen = powerGen;
+        this.stats.powerUse = powerUse;
+        this.stats.carbonNet = Math.round(carbon);
+        this.stats.happiness = clamp(66 + happyBonus);
+        this.stats.sdg7 = clamp(s7);
+        this.stats.sdg11 = clamp(s11);
+        this.stats.sdg13 = clamp(s13);
+        this.stats.sdg15 = clamp(s15);
+        this.stats.ecoScore = clamp(
+          (this.stats.sdg7 + this.stats.sdg11 + this.stats.sdg13 + this.stats.sdg15) / 4
+        );
+        this.stats.treeGroves = treeGroves;
+        this.stats.solarRoofs = solarRoofs;
+        this.stats.greenRoofs = greenRoofs;
+      }
+
+      tick(dt, onQuestComplete, onGrant) {
+        this.grantTimer += dt;
+        if (this.grantTimer >= 12) {
+          this.grantTimer = 0;
+          const grant = Math.round(120 + this.stats.ecoScore * 1.8 + this.stats.population * 0.012);
+          this.funds += grant;
+          if (onGrant) onGrant(grant);
+        }
+
+        for (const q of this.quests) {
+          if (!q.completed && q.check(this.stats)) {
+            q.completed = true;
+            this.funds += q.reward;
+            if (onQuestComplete) onQuestComplete(q);
+          }
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * MAIN GAME CONTROLLER & UI BINDINGS
+     * ============================================================================
+     */
+    class EcoCityApp {
+      constructor() {
+        this.canvas = document.getElementById('cityCanvas');
+        this.map = new CityMap(GRID_SIZE);
+        this.map.generatePrebuiltCity();
+
+        this.traffic = new TrafficSystem(this.map);
+        this.renderer = new IsoRenderer(this.canvas, this.map, this.traffic);
+        this.sim = new EcoSimulation(this.map);
+
+        this.activeCategory = 'inspect';
+        this.selectedTool = 'inspect';
+        this.inspectedCoord = null;
+
+        this.isDragging = false;
+        this.dragMoved = false;
+        this.lastPointer = { x: 0, y: 0 };
+        this.activePointers = new Map();
+        this.lastPinchDist = null;
+        this.toastTimeout = null;
+
+        this.bindEvents();
+        this.renderBuildPalette();
+        this.updateUI();
+
+        this.lastTime = performance.now();
+        requestAnimationFrame((t) => this.loop(t));
+      }
+
+      bindEvents() {
+        window.addEventListener('resize', () => this.renderer.resize());
+
+        this.canvas.addEventListener('pointerdown', (e) => {
+          this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          if (this.activePointers.size === 1) {
+            this.isDragging = true;
+            this.dragMoved = false;
+            this.lastPointer = { x: e.clientX, y: e.clientY };
+            this.lastPinchDist = null;
+          } else if (this.activePointers.size === 2) {
+            this.isDragging = false;
+            this.dragMoved = true;
+            const pts = Array.from(this.activePointers.values());
+            this.lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          }
+        });
+
+        window.addEventListener('pointermove', (e) => {
+          if (this.activePointers.has(e.pointerId)) {
+            this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+          }
+
+          if (this.activePointers.size === 2) {
+            const pts = Array.from(this.activePointers.values());
+            const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+            if (this.lastPinchDist && dist > 10) {
+              const midX = (pts[0].x + pts[1].x) * 0.5;
+              const midY = (pts[0].y + pts[1].y) * 0.5;
+              this.adjustZoom(dist / this.lastPinchDist, midX, midY);
+            }
+            this.lastPinchDist = dist;
+            this.dragMoved = true;
+            return;
+          }
+
+          if (this.isDragging) {
+            const dx = e.clientX - this.lastPointer.x;
+            const dy = e.clientY - this.lastPointer.y;
+            if (Math.hypot(dx, dy) > 4) this.dragMoved = true;
+            this.renderer.camX += dx;
+            this.renderer.camY += dy;
+            this.lastPointer = { x: e.clientX, y: e.clientY };
+          }
+          this.renderer.hoverTile = this.renderer.screenToGrid(e.clientX, e.clientY);
+        });
+
+        const handlePointerEnd = (e) => {
+          this.activePointers.delete(e.pointerId);
+          if (this.activePointers.size < 2) {
+            this.lastPinchDist = null;
+          }
+          if (this.activePointers.size === 0) {
+            if (this.isDragging && !this.dragMoved && e.target === this.canvas) {
+              const coord = this.renderer.screenToGrid(e.clientX, e.clientY);
+              this.handleTileClick(coord.x, coord.y);
+            }
+            this.isDragging = false;
+          }
+        };
+
+        window.addEventListener('pointerup', handlePointerEnd);
+        window.addEventListener('pointercancel', handlePointerEnd);
+
+        this.canvas.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 0.89;
+          this.adjustZoom(factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        window.addEventListener('keydown', (e) => {
+          if (e.key === '+' || e.key === '=') {
+            this.adjustZoom(1.16, window.innerWidth / 2, window.innerHeight / 2);
+          } else if (e.key === '-' || e.key === '_') {
+            this.adjustZoom(0.86, window.innerWidth / 2, window.innerHeight / 2);
+          }
+        });
+
+        document.getElementById('zoomInBtn').addEventListener('click', () => {
+          this.adjustZoom(1.18, window.innerWidth / 2, window.innerHeight / 2);
+        });
+        document.getElementById('zoomOutBtn').addEventListener('click', () => {
+          this.adjustZoom(0.84, window.innerWidth / 2, window.innerHeight / 2);
+        });
+        document.getElementById('resetCamBtn').addEventListener('click', () => {
+          this.renderer.zoom = 1.0;
+          this.renderer.centerCamera();
+        });
+
+        const sdgDrawer = document.getElementById('sdgDrawer');
+        document.getElementById('toggleSdgBtn').addEventListener('click', () => {
+          sdgDrawer.classList.toggle('hidden');
+        });
+        document.getElementById('closeSdgBtn').addEventListener('click', () => {
+          sdgDrawer.classList.add('hidden');
+        });
+
+        const shareModal = document.getElementById('shareModal');
+        const shareInput = document.getElementById('shareUrlInput');
+        document.getElementById('shareLinkBtn').addEventListener('click', () => {
+          const htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const dataUrl = 'data:text/html;charset=utf-8,' + encodeURIComponent(htmlSource);
+          shareInput.value = dataUrl;
+          shareModal.classList.remove('hidden');
+        });
+        document.getElementById('closeShareBtn').addEventListener('click', () => {
+          shareModal.classList.add('hidden');
+        });
+        document.getElementById('copyShareUrlBtn').addEventListener('click', () => {
+          shareInput.select();
+          document.execCommand('copy');
+          this.showToast('🔗', 'Playable EcoCity data link copied to clipboard!');
+        });
+        document.getElementById('downloadHtmlBtn').addEventListener('click', () => {
+          const htmlSource = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+          const blob = new Blob([htmlSource], { type: 'text/html' });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'index.html';
+          a.click();
+          URL.revokeObjectURL(url);
+          this.showToast('⬇️', 'Downloaded index.html! Upload to GitHub Pages or Netlify for a short public URL.');
+        });
+
+        const modal = document.getElementById('welcomeModal');
+        document.getElementById('helpBtn').addEventListener('click', () => {
+          modal.classList.remove('hidden');
+        });
+        document.getElementById('startPlayingBtn').addEventListener('click', () => {
+          modal.classList.add('hidden');
+        });
+
+        document.getElementById('closeInspBtn').addEventListener('click', () => {
+          document.getElementById('inspectorPanel').classList.add('hidden');
+          this.inspectedCoord = null;
+        });
+
+        document.querySelectorAll('.cat-tab').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('.cat-tab').forEach((b) => {
+              b.classList.remove('active', 'bg-emerald-500', 'text-slate-950');
+              b.classList.add('text-emerald-100');
+            });
+            btn.classList.add('active', 'bg-emerald-500', 'text-slate-950');
+            btn.classList.remove('text-emerald-100');
+            this.activeCategory = btn.dataset.cat;
+            this.renderBuildPalette();
+          });
+        });
+      }
+
+      adjustZoom(factor, pivotX, pivotY) {
+        const oldZoom = this.renderer.zoom;
+        const newZoom = Math.max(0.45, Math.min(2.6, oldZoom * factor));
+        const ratio = newZoom / oldZoom;
+        this.renderer.camX = pivotX - (pivotX - this.renderer.camX) * ratio;
+        this.renderer.camY = pivotY - (pivotY - this.renderer.camY) * ratio;
+        this.renderer.zoom = newZoom;
+      }
+
+      showToast(icon, text) {
+        const banner = document.getElementById('toastBanner');
+        document.getElementById('toastIcon').textContent = icon;
+        document.getElementById('toastText').textContent = text;
+        banner.classList.remove('opacity-0');
+        clearTimeout(this.toastTimeout);
+        this.toastTimeout = setTimeout(() => {
+          banner.classList.add('opacity-0');
+        }, 2800);
+      }
+
+      renderBuildPalette() {
+        const palette = document.getElementById('buildPalette');
+        palette.innerHTML = '';
+
+        const items = Object.values(STRUCTURE_CATALOG).filter(
+          (item) => item.category === this.activeCategory
+        );
+
+        items.forEach((item) => {
+          const card = document.createElement('button');
+          const isSelected = this.selectedTool === item.id;
+          card.className = `glass-card rounded-xl px-3 py-2 flex items-center gap-2.5 text-left shrink-0 cursor-pointer ${isSelected ? 'active' : ''}`;
+          card.innerHTML = `
+            <div class="w-9 h-9 rounded-lg bg-emerald-500/20 flex items-center justify-center text-xl shrink-0">${item.icon}</div>
+            <div>
+              <div class="flex items-center gap-1.5">
+                <span class="text-xs font-bold text-white whitespace-nowrap">${item.name}</span>
+                <span class="text-[10px] px-1.5 py-0.2 rounded bg-emerald-400/20 text-emerald-200 font-semibold">${item.badge}</span>
+              </div>
+              <div class="text-[11px] text-amber-300 font-semibold mt-0.5">
+                ${item.cost > 0 ? `$${item.cost}` : 'Free Tool'}
+              </div>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            this.selectedTool = item.id;
+            this.renderer.selectedTool = item.id;
+            this.renderBuildPalette();
+          });
+          palette.appendChild(card);
+        });
+      }
+
+      handleTileClick(gx, gy) {
+        const tile = this.map.getTile(gx, gy);
+        if (!tile) return;
+
+        if (this.selectedTool === 'inspect') {
+          this.openInspector(gx, gy);
+          return;
+        }
+
+        if (this.selectedTool === 'bulldoze') {
+          if (tile.building) {
+            const def = STRUCTURE_CATALOG[tile.building.type];
+            const refund = Math.round((def ? def.cost : 100) * 0.6);
+            tile.building = null;
+            this.sim.funds += refund;
+            this.sim.recalculate();
+            this.updateUI();
+            this.showToast('♻️', `Recycled structure (+$${refund} eco-materials reclaimed)`);
+          } else if (tile.terrain === 'road' || tile.terrain === 'bridge') {
+            const wasBridge = tile.terrain === 'bridge';
+            tile.terrain = wasBridge ? 'water' : 'grass';
+            this.sim.funds += wasBridge ? 80 : 25;
+            this.traffic.spawnInitialAgents();
+            this.sim.recalculate();
+            this.updateUI();
+            this.showToast('♻️', wasBridge ? 'Removed river bridge (+$80)' : 'Removed road segment (+$25)');
+          } else {
+            this.showToast('ℹ️', 'Nothing to recycle on this tile.');
+          }
+          return;
+        }
+
+        if (this.selectedTool === 'eco_road') {
+          if (tile.terrain === 'road' || tile.terrain === 'bridge') {
+            this.showToast('ℹ️', 'A road or bridge is already connected here.');
+            return;
+          }
+          const isBridge = tile.terrain === 'water';
+          const buildCost = isBridge ? 140 : STRUCTURE_CATALOG.eco_road.cost;
+          if (this.sim.funds < buildCost) {
+            this.showToast('⚠️', `Not enough Eco-Funds ($${buildCost} needed)!`);
+            return;
+          }
+          this.sim.funds -= buildCost;
+          this.map.setRoad(gx, gy);
+          this.traffic.spawnInitialAgents();
+          this.sim.recalculate();
+          this.updateUI();
+          if (isBridge) {
+            this.showToast('🌉', 'Eco River Bridge built! Connecting riverbanks.');
+          }
+          return;
+        }
+
+        const spec = STRUCTURE_CATALOG[this.selectedTool];
+        if (!spec) return;
+
+        if (tile.terrain !== 'grass' || tile.building) {
+          this.showToast('⚠️', 'Select an open green grass tile to build here.');
+          return;
+        }
+
+        if (this.sim.funds < spec.cost) {
+          this.showToast('⚠️', `Need $${spec.cost} Eco-Funds to build ${spec.name}.`);
+          return;
+        }
+
+        this.sim.funds -= spec.cost;
+        this.map.setBuilding(gx, gy, spec.id);
+        this.sim.recalculate();
+        this.updateUI();
+        this.showToast(spec.icon, `Built ${spec.name}!`);
+      }
+
+      openInspector(gx, gy) {
+        const tile = this.map.getTile(gx, gy);
+        if (!tile) return;
+        this.inspectedCoord = { x: gx, y: gy };
+
+        const panel = document.getElementById('inspectorPanel');
+        const iconEl = document.getElementById('inspIcon');
+        const titleEl = document.getElementById('inspTitle');
+        const subEl = document.getElementById('inspSubtitle');
+        const descEl = document.getElementById('inspDesc');
+        const statsEl = document.getElementById('inspStats');
+        const upgEl = document.getElementById('inspUpgrades');
+
+        panel.classList.remove('hidden');
+        statsEl.innerHTML = '';
+        upgEl.innerHTML = '';
+
+        if (tile.building) {
+          const def = STRUCTURE_CATALOG[tile.building.type];
+          iconEl.textContent = def.icon;
+          titleEl.textContent = def.name;
+          subEl.textContent = `Grid (${gx}, ${gy}) • ${tile.building.stories} Stories`;
+          descEl.textContent = def.desc;
+
+          const badges = [];
+          if (def.pop) badges.push(`👥 +${def.pop} Residents`);
+          if (def.power > 0) badges.push(`⚡ +${def.power} MW Output`);
+          if (def.power < 0) badges.push(`🔌 ${Math.abs(def.power)} MW Demand`);
+          if (def.carbon) badges.push(`🍃 ${def.carbon} t/yr CO₂`);
+          if (tile.building.solarRoof) badges.push(`☀️ Solar Roof (+6 MW)`);
+          if (tile.building.greenRoof) badges.push(`🌿 Living Roof (-3t CO₂)`);
+
+          statsEl.innerHTML = badges
+            .map((b) => `<div class="px-2 py-1 rounded-lg bg-white/5 text-emerald-100">${b}</div>`)
+            .join('');
+
+          const canRetrofit = ['eco_house', 'green_apartment', 'solar_office'].includes(tile.building.type);
+          if (canRetrofit) {
+            if (!tile.building.solarRoof) {
+              const btn = document.createElement('button');
+              btn.className = 'w-full py-2 px-3 rounded-xl bg-amber-500/25 hover:bg-amber-500/40 border border-amber-400/40 text-amber-200 font-semibold text-xs flex justify-between items-center cursor-pointer transition';
+              btn.innerHTML = `<span>☀️ Install Rooftop Solar</span><span>$150</span>`;
+              btn.addEventListener('click', () => {
+                if (this.sim.funds < 150) {
+                  this.showToast('⚠️', 'Need $150 to install Rooftop Solar.');
+                  return;
+                }
+                this.sim.funds -= 150;
+                tile.building.solarRoof = true;
+                tile.building.greenRoof = false;
+                this.sim.recalculate();
+                this.updateUI();
+                this.openInspector(gx, gy);
+                this.showToast('☀️', 'Rooftop Solar Panels installed! (+6 MW Clean Power)');
+              });
+              upgEl.appendChild(btn);
+            }
+            if (!tile.building.greenRoof) {
+              const btn = document.createElement('button');
+              btn.className = 'w-full py-2 px-3 rounded-xl bg-emerald-500/25 hover:bg-emerald-500/40 border border-emerald-400/40 text-emerald-200 font-semibold text-xs flex justify-between items-center cursor-pointer transition';
+              btn.innerHTML = `<span>🌿 Plant Living Green Roof</span><span>$130</span>`;
+              btn.addEventListener('click', () => {
+                if (this.sim.funds < 130) {
+                  this.showToast('⚠️', 'Need $130 to plant a Green Roof.');
+                  return;
+                }
+                this.sim.funds -= 130;
+                tile.building.greenRoof = true;
+                tile.building.solarRoof = false;
+                this.sim.recalculate();
+                this.updateUI();
+                this.openInspector(gx, gy);
+                this.showToast('🌿', 'Living Green Roof planted! (-3t CO₂ & +Happiness)');
+              });
+              upgEl.appendChild(btn);
+            }
+          }
+        } else if (tile.terrain === 'bridge') {
+          iconEl.textContent = '🌉';
+          titleEl.textContent = 'Eco River Bridge';
+          subEl.textContent = `Elevated Cable-Stayed Crossing • Grid (${gx}, ${gy})`;
+          descEl.textContent = 'Elevated arch bridge carrying electric cars, eco-buses, cyclists, and pedestrians cleanly above the river.';
+          statsEl.innerHTML = `
+            <div class="px-2 py-1 rounded-lg bg-white/5 text-cyan-200">🌊 River Span Clear</div>
+            <div class="px-2 py-1 rounded-lg bg-white/5 text-emerald-200">🚲 Bike & EV Lanes</div>
+          `;
+        } else if (tile.terrain === 'road') {
+          iconEl.textContent = '🛣️';
+          titleEl.textContent = 'Eco-Asphalt Avenue';
+          subEl.textContent = `Transit Network • Grid (${gx}, ${gy})`;
+          descEl.textContent = 'Low-carbon permeable street supporting electric cars, eco-buses, and cyclists.';
+        } else if (tile.terrain === 'water') {
+          iconEl.textContent = '💧';
+          titleEl.textContent = 'Clean Urban Waterway';
+          subEl.textContent = `Natural Ecosystem • Grid (${gx}, ${gy})`;
+          descEl.textContent = 'Protected river & lake habitat cooling the city microclimate. Use Eco-Asphalt Road to build bridges across.';
+        } else {
+          iconEl.textContent = '🌱';
+          titleEl.textContent = tile.streetTree ? 'Tree-Lined Verge' : 'Open Green Lot';
+          subEl.textContent = `Buildable Land • Grid (${gx}, ${gy})`;
+          descEl.textContent = 'Ready for parks, solar arrays, wind turbines, or sustainable housing.';
+        }
+      }
+
+      updateUI() {
+        const s = this.sim.stats;
+        document.getElementById('hudFunds').textContent = `$${this.sim.funds.toLocaleString()}`;
+        document.getElementById('hudPop').textContent = s.population.toLocaleString();
+        document.getElementById('hudPower').textContent = `${s.powerGen} / ${s.powerUse} MW`;
+        document.getElementById('hudCarbon').textContent = `${s.carbonNet <= 0 ? s.carbonNet : '+' + s.carbonNet} t/yr`;
+        document.getElementById('hudEcoScore').textContent = `${s.ecoScore}%`;
+        document.getElementById('hudHappiness').textContent = `${s.happiness}%`;
+
+        const rankBadge = document.getElementById('cityRankBadge');
+        if (s.ecoScore >= 92) rankBadge.textContent = 'Solarpunk Utopia';
+        else if (s.ecoScore >= 85) rankBadge.textContent = 'Green Metropolis';
+        else if (s.ecoScore >= 75) rankBadge.textContent = 'Eco-Forward City';
+        else rankBadge.textContent = 'Developing City';
+
+        document.getElementById('sdg7Val').textContent = `${s.sdg7}%`;
+        document.getElementById('sdg7Bar').style.width = `${s.sdg7}%`;
+        document.getElementById('sdg11Val').textContent = `${s.sdg11}%`;
+        document.getElementById('sdg11Bar').style.width = `${s.sdg11}%`;
+        document.getElementById('sdg13Val').textContent = `${s.sdg13}%`;
+        document.getElementById('sdg13Bar').style.width = `${s.sdg13}%`;
+        document.getElementById('sdg15Val').textContent = `${s.sdg15}%`;
+        document.getElementById('sdg15Bar').style.width = `${s.sdg15}%`;
+
+        const qList = document.getElementById('questList');
+        const doneCount = this.sim.quests.filter((q) => q.completed).length;
+        document.getElementById('questCount').textContent = `${doneCount}/${this.sim.quests.length}`;
+
+        qList.innerHTML = this.sim.quests
+          .map(
+            (q) => `
+            <div class="p-2 rounded-xl border ${q.completed ? 'bg-emerald-500/20 border-emerald-400/40 text-emerald-200' : 'bg-white/5 border-white/10 text-slate-200'} flex items-center justify-between gap-2">
+              <span>${q.completed ? '✅' : '🌱'} ${q.title}</span>
+              <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-300 shrink-0">
+                ${q.completed ? 'Done' : '+$' + q.reward}
+              </span>
+            </div>
+          `
+          )
+          .join('');
+      }
+
+      loop(now) {
+        const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+        this.lastTime = now;
+
+        this.traffic.update(dt);
+        this.sim.tick(
+          dt,
+          (quest) => {
+            this.updateUI();
+            this.showToast('🏆', `Milestone Achieved: ${quest.title} (+$${quest.reward})!`);
+          },
+          () => {
+            this.updateUI();
+          }
+        );
+
+        this.renderer.render(dt);
+        requestAnimationFrame((t) => this.loop(t));
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      window.ecoCity = new EcoCityApp();
+    });
+  </script>
+</body>
+</html>
